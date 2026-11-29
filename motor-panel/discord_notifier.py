@@ -124,6 +124,42 @@ def _load_remote_image_catalog() -> None:
                 continue
 
 
+# CARD_IMG_LIMITLESS_V1 (2026-11-29, Arcade): assets.pokemon-zone.com stopped answering (28/11) and the God Pack
+# list showed empty cards. Limitless is tried first: set + number come from reports/card_numbers.json, which the
+# Monitor Pokemon bot writes from its card-data/cardmap.json ({"PK_20_003600_00": "A2_168", ...}).
+_card_numbers: Optional[dict] = None
+
+
+def _limitless_url(cid: str) -> str:
+    global _card_numbers
+    if _card_numbers is None:
+        try:
+            _card_numbers = json.loads((PROJECT_ROOT / "reports" / "card_numbers.json").read_text("utf-8"))
+        except Exception:
+            _card_numbers = {}
+    sn = str(_card_numbers.get(cid) or "")
+    m = re.match(r"^([A-Za-z0-9-]+)_(\d+)$", sn)
+    if not m:
+        return ""
+    return f"https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/pocket/{m.group(1)}/{m.group(1)}_{int(m.group(2)):03d}_EN_SM.webp"
+
+
+def collage_incomplete(path) -> bool:
+    """True when a saved collage has an empty card (drawn while the image site was down): it gets rebuilt."""
+    try:
+        im = Image.open(path).convert("RGB")
+        w, h = im.size
+        n = max(1, round((w - 14) / (366 + 14)))
+        if abs(n * (366 + 14) + 14 - w) > 4 or h != 512 + 28:
+            return False  # not one of our collages (e.g. the KyuremBot photo)
+        for i in range(n):
+            if im.getpixel((14 + i * (366 + 14) + 30, 14 + 60)) == (28, 36, 68):
+                return True
+    except Exception:
+        pass
+    return False
+
+
 def _find_card_image(card_id: str) -> Optional[Path]:
     _ensure_cache_indexed()
     cid = str(card_id or "").strip()
@@ -135,10 +171,21 @@ def _find_card_image(card_id: str) -> Optional[Path]:
     if cid.lower() in _image_index:
         return _image_index[cid.lower()]
 
-    _load_remote_image_catalog()
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     save_path = CACHE_DIR / f"{cid}.webp"
+    lim = _limitless_url(cid)
+    if lim:
+        try:
+            resp = requests.get(lim, headers={"User-Agent": "Mozilla/5.0"}, timeout=10)
+            if resp.status_code == 200 and len(resp.content) > 1000 and b"<html" not in resp.content[:200].lower():
+                save_path.write_bytes(resp.content)
+                with _cache_lock:
+                    _image_index[cid] = save_path
+                return save_path
+        except Exception:
+            pass
 
+    _load_remote_image_catalog()
     candidates = []
     if cid in _remote_filename_map:
         full_name = _remote_filename_map[cid]
@@ -409,7 +456,7 @@ def _record_hit(nickname: str, friend_id: str, xml_filename: str, tags: str, img
 def build_collage_for_hit(card_ids: List[str], name: str) -> Optional[Path]:
     """Collage for a God Pack found on another host (the God Pack UI builds it from the card IDs)."""
     out = RENDERS_DIR / name
-    if out.is_file():
+    if out.is_file() and not collage_incomplete(out):
         return out
     try:
         return _build_pack_collage(card_ids, name)

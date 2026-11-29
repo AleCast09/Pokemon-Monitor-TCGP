@@ -65,6 +65,18 @@ const CW = 367, CH = 512, GAP = 34, M = 90, RADIO = 18, BAJADA = [0, 75, 150, 75
 
 let _imagenes = null;   // id -> archivo de la imagen (statics/cards.json del motor)
 const _rarezas = new Map();   // id -> rareza (C, U, R, RR, AR, SR, SAR, IM, S, SSR, UR)
+let _numeros = null;   // id -> { set, n } (card-data/cardmap.json)
+function numeroCarta(id) {
+    if (!_numeros) {
+        _numeros = new Map();
+        try {
+            for (const [k, c] of Object.entries(JSON.parse(fs.readFileSync(path.join(__dirname, 'card-data', 'cardmap.json'), 'utf8'))))
+                if (c?.ExpansionID && c?.CollectionNumber) _numeros.set(k, { set: c.ExpansionID, n: c.CollectionNumber });
+        } catch (e) { /* sin mapa */ }
+    }
+    return _numeros.get(id) || null;
+}
+
 function nombreImagen(id) {
     if (!_imagenes) {
         _imagenes = new Map();
@@ -84,11 +96,15 @@ async function imagenCarta(sharp, id) {
     if (!fs.existsSync(local)) {
         // Misma fuente que el motor (discord_notifier.py) si la carta no esta en el cache.
         // El archivo lleva el nombre interno de la carta (ej. cPK_20_022020_02_HOGATORex_UR.webp): sale de statics/cards.json.
+        // (2026-11-29) CARD_IMG_LIMITLESS_V1: pokemon-zone dejo de responder; primero Limitless (set + numero de cardmap.json).
         const completo = nombreImagen(id);
+        const urls = [];
+        const num = numeroCarta(id);
+        if (num) urls.push(`https://limitlesstcg.nyc3.cdn.digitaloceanspaces.com/pocket/${num.set}/${num.set}_${String(num.n).padStart(3, '0')}_EN_SM.webp`);
+        for (const f of [completo, `c${id}.webp`].filter(Boolean)) urls.push(`https://assets.pokemon-zone.com/game-assets/CardPreviews/${f}`);
         let r = null;
-        for (const f of [completo, `c${id}.webp`].filter(Boolean)) {
-            r = await fetch(`https://assets.pokemon-zone.com/game-assets/CardPreviews/${f}`,
-                { headers: { Referer: 'https://www.pokemon-zone.com/' }, signal: AbortSignal.timeout(15000) }).catch(() => null);
+        for (const u of urls) {
+            r = await fetch(u, { headers: { Referer: 'https://www.pokemon-zone.com/', 'User-Agent': 'Mozilla/5.0' }, signal: AbortSignal.timeout(15000) }).catch(() => null);
             if (r?.ok) break;
         }
         if (!r?.ok) return null;

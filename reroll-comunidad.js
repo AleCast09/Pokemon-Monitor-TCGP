@@ -83,6 +83,15 @@ function iniciar(d) {
     // (2026-11-24) Batallas solo de una cuenta (lo lanza inject.py --solo-battles).
     instalarArchivoMotor(deps.fastTransfer.rutaMotor(), 'solo_battles_one.py', ['scripts', 'god_pack', 'solo_battles_one.py'],
         '', 'SOLO_BATTLES_V1', 'Solo battles button in the God Pack UI');
+    // (2026-11-29, Arcade) CARD_IMG_LIMITLESS_V1: pokemon-zone dejo de dar imagenes de cartas; el motor las baja de
+    // Limitless con el set + numero de cada carta, que salen de card-data/cardmap.json.
+    try {
+        const mapa = JSON.parse(fs.readFileSync(path.join(__dirname, 'card-data', 'cardmap.json'), 'utf8'));
+        const numeros = {};
+        for (const [id, c] of Object.entries(mapa)) if (c?.ExpansionID && c?.CollectionNumber) numeros[id] = `${c.ExpansionID}_${c.CollectionNumber}`;
+        const dirReports = path.join(deps.fastTransfer.rutaMotor(), 'reports');
+        if (fs.existsSync(dirReports)) fs.writeFileSync(path.join(dirReports, 'card_numbers.json'), JSON.stringify(numeros));
+    } catch (e) { log('card_numbers.json not written:', e?.message || e); }
     // (2026-11-06) Aviso de God Pack que no se perdia al terminar cada tanda del GP farm.
     instalarArchivoMotor(deps.fastTransfer.rutaMotor(), 'discord_notifier.py', ['scripts', 'god_pack', 'discord_notifier.py'],
         '75d4eee05e3bb22f6cfe09ff1c8e935de312fc66b246b9f9d1b8214c4c85b908', 'daemon=False: en el GP farm', 'God Pack alerts always sent, and each God Pack is listed when you click GOD PACK HITS in the God Pack UI',

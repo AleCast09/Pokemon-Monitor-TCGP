@@ -2969,6 +2969,18 @@ class GodPackGui(QMainWindow):
         """The local collage, the Discord photo (old God Packs), or one built here from the card IDs."""
         local = str(h.get("image") or "")
         if local and Path(local).is_file():
+            # CARD_IMG_LIMITLESS_V1 (2026-11-29, Arcade): a collage drawn while the card image site was down
+            # (empty cards) is rebuilt in place from the card IDs.
+            try:
+                from scripts.god_pack import discord_notifier as dn
+                cards = h.get("cards") or []
+                if cards and hasattr(dn, "collage_incomplete") and dn.collage_incomplete(local) \
+                        and Path(local).parent.resolve() == dn.RENDERS_DIR.resolve():
+                    out =dn.build_collage_for_hit(cards, Path(local).name)
+                    if out:
+                        return str(out)
+            except Exception:
+                pass
             return local
         if h.get("img"):
             return self._gp_discord_photo(h, urls or {})
