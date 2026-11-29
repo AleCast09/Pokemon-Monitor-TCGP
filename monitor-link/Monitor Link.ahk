@@ -19,7 +19,7 @@ SetBatchLines, -1
 FileEncoding, UTF-8
 SetWorkingDir, %A_ScriptDir%
 
-global VERSION := "ahk-1.9.37"
+global VERSION := "ahk-1.9.38"
 global LibUltima := ""   ; last time the bot's address was looked up in the address book (Upstash)
 global CFG_DIR := A_AppData . "\MonitorLink"
 global CFG := CFG_DIR . "\monitor-link-ahk.ini"
@@ -1163,7 +1163,13 @@ SyncRerollZenith:
     ; Group Reroll
     IniWrite, 1, %ini%, GroupReroll, groupRerollEnabled
     IniWrite, %mainUrl%, %ini%, GroupReroll, mainIdsURL
-    IniWrite, %vipUrl%, %ini%, GroupReroll, vipIdsURL
+    ; 1.9.38 (Ale 2026-11-28): a member's own community VIP list (e.g. .../vip-exclusive-gym) is kept; only an
+    ; empty or foreign link is replaced by the default one.
+    vipAntes := ""
+    IniRead, vipAntes, %ini%, GroupReroll, vipIdsURL, %A_Space%
+    vipAntes := Trim(vipAntes)
+    if !(RegExMatch(vipAntes, "i)^https://onlineids\.zenithrise\.workers\.dev/vip-[\w-]+/?$") && vipAntes != vipUrl)
+        IniWrite, %vipUrl%, %ini%, GroupReroll, vipIdsURL
     IniWrite, 1, %ini%, GroupReroll, autoUseGPTest
     IniWrite, 3600, %ini%, GroupReroll, TestTime
     IniWrite, 0, %ini%, GroupReroll, hasUnopenedPack
