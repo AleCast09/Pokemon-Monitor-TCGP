@@ -154,6 +154,13 @@ def limpiar_amigos_si_hace_falta(sess, pid_main):
         pass  # si no se puede limpiar, se intenta igual
 
 
+# (Ale 2026-12-03) {card_id: [expansion_id, ...]} de las copias (card_stocks[].expansion_ids). Las cartas
+# reimpresas (Mega Blaziken ex PK_10_011180_00 esta en B1 y B4b) se rechazaban con INTERNAL: el Share
+# mandaba la carta sin expansion_id (CardInstance campo 3).
+EXPANSIONES = {}
+SETS_DE_CARTA = {}   # {card_id: [set, ...]} de la base del motor (si la cuenta no dice la expansion)
+
+
 def idiomas_de_cartas(sess):
     """{card_id: [lang, ...]} con los idiomas de las copias que la cuenta tiene de verdad
     (PlayerResources/SyncV1 paginado -> card_stocks[].language_tags; amount 0 = 1 copia, como
@@ -172,6 +179,9 @@ def idiomas_de_cartas(sess):
                 tags = sorted(((int(t.lang), max(1, int(t.amount))) for t in st.language_tags), key=lambda x: -x[1])
                 if tags:
                     mapa[st.card_id] = [l for l, _ in tags]
+                exps = [str(x) for x in getattr(st, "expansion_ids", []) if str(x)]
+                if exps:
+                    EXPANSIONES[st.card_id] = exps
             if not resp.has_next:
                 break
             cursor = resp.next_cursor
@@ -223,25 +233,39 @@ def usar_idioma_de_la_cuenta(at, sess):
     # despues en ingles. Rechazado = no se mando nada, asi que reintentar no duplica la carta.
     def share_con_idioma(sess_, receiver_player_id, card_id, lang_code="EN", log_fn=print):
         copias = por_carta.get(card_id) or []
-        intentos = []
+        langs = []
         for l in [idioma(card_id)] + copias + [2]:
-            if l and l not in intentos:
-                intentos.append(l)
-        print(f"  [Lang] copy languages of {card_id}: {copias or 'unknown'}", flush=True)
-        antes = at.LANG_ENUM
+            if l and l not in langs:
+                langs.append(l)
+        exps = EXPANSIONES.get(card_id) or []
+        if not exps and len(SETS_DE_CARTA.get(card_id) or []) > 1:
+            exps = list(SETS_DE_CARTA[card_id])   # reimpresa: se prueba cada expansion (la original primero)
+        print(f"  [Lang] copy languages of {card_id}: {copias or 'unknown'} · expansions: {exps or 'unknown'}", flush=True)
+        # Primero con la expansion de la copia (como el juego), despues sin ella (como antes).
+        intentos = [(e, l) for e in (exps + [None]) for l in langs][:8]
+        antes, armar_orig = at.LANG_ENUM, at.build_give_card_execute_bytes
         res = None
         try:
-            for n, lang in enumerate(intentos):
+            for n, (exp, lang) in enumerate(intentos):
                 if n:
-                    print(f"  [Lang] share rejected - retrying in language {lang}", flush=True)
-                print(f"  [Lang] sharing {card_id} in language {lang}", flush=True)
+                    print(f"  [Lang] share rejected - retrying", flush=True)
+                print(f"  [Lang] sharing {card_id} in language {lang}, expansion {exp or '-'}", flush=True)
                 at.LANG_ENUM = dict(antes, EN=lang)
+
+                def armar(receiver_player_id, card_id, lang=2, priority_area=True, _exp=exp):
+                    datos = armar_orig(receiver_player_id, card_id, lang=lang, priority_area=priority_area)
+                    if not _exp:
+                        return datos
+                    carta = at._pb_str(1, card_id) + at._pb_uint(2, lang) + at._pb_str(3, _exp)
+                    stats = at._pb_uint(200, 1 if priority_area else 0)
+                    return at._pb_str(100, receiver_player_id) + at._pb_msg(200, carta) + at._pb_msg(300, stats)
+                at.build_give_card_execute_bytes = armar
                 res = share_orig(sess_, receiver_player_id=receiver_player_id, card_id=card_id, lang_code="EN", log_fn=log_fn)
                 if res.get("success") or not re.search(r"INTERNAL|ABORTED", str(res.get("error", ""))):
                     return res
             return res
         finally:
-            at.LANG_ENUM = antes
+            at.LANG_ENUM, at.build_give_card_execute_bytes = antes, armar_orig
 
     at.share_card = share_con_idioma
 
@@ -305,6 +329,10 @@ def main():
 
     # Carta: nombre, rareza y costo de Shinedust desde la base del motor.
     db = at.load_card_database()
+    for c in db:   # cartas reimpresas: en que expansiones esta cada carta (B1 y B4b para Mega Blaziken ex)
+        cid = at.extract_card_id(c.get("image", ""))
+        if cid and c.get("set") and c["set"] not in SETS_DE_CARTA.setdefault(cid, []):
+            SETS_DE_CARTA[cid].append(c["set"])
 
     def info_carta(card_id):
         info = next((c for c in db if at.extract_card_id(c.get("image", "")) == card_id), None)
