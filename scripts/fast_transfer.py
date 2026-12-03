@@ -218,13 +218,28 @@ def usar_idioma_de_la_cuenta(at, sess):
     # COPIA, no solo en el del juego (mismo caso que el trade del 2026-11-10).
     share_orig = at.share_card
 
+    # (Ale 2026-12-03, Mega Blaziken ex de Nico: Share INTERNAL en espanol, 7 de 8 fallaban en lang 7 y en
+    # ingles salian 60 de 61) Si el juego rechaza el Share, se reintenta en los otros idiomas de la copia y
+    # despues en ingles. Rechazado = no se mando nada, asi que reintentar no duplica la carta.
     def share_con_idioma(sess_, receiver_player_id, card_id, lang_code="EN", log_fn=print):
-        lang = idioma(card_id)
-        print(f"  [Lang] sharing {card_id} in language {lang}", flush=True)
+        copias = por_carta.get(card_id) or []
+        intentos = []
+        for l in [idioma(card_id)] + copias + [2]:
+            if l and l not in intentos:
+                intentos.append(l)
+        print(f"  [Lang] copy languages of {card_id}: {copias or 'unknown'}", flush=True)
         antes = at.LANG_ENUM
-        at.LANG_ENUM = dict(antes, EN=lang)
+        res = None
         try:
-            return share_orig(sess_, receiver_player_id=receiver_player_id, card_id=card_id, lang_code="EN", log_fn=log_fn)
+            for n, lang in enumerate(intentos):
+                if n:
+                    print(f"  [Lang] share rejected - retrying in language {lang}", flush=True)
+                print(f"  [Lang] sharing {card_id} in language {lang}", flush=True)
+                at.LANG_ENUM = dict(antes, EN=lang)
+                res = share_orig(sess_, receiver_player_id=receiver_player_id, card_id=card_id, lang_code="EN", log_fn=log_fn)
+                if res.get("success") or not re.search(r"INTERNAL|ABORTED", str(res.get("error", ""))):
+                    return res
+            return res
         finally:
             at.LANG_ENUM = antes
 
