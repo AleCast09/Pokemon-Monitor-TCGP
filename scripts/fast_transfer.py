@@ -161,6 +161,33 @@ EXPANSIONES = {}
 SETS_DE_CARTA = {}   # {card_id: [set, ...]} de la base del motor (si la cuenta no dice la expansion)
 
 
+RUTA_UUID_MAINS = os.path.join("reports", "main_player_ids.json")   # cwd = carpeta del motor
+
+
+def _digitos(fid):
+    return "".join(c for c in str(fid or "") if c.isdigit())
+
+
+def uuid_main_guardado(fid):
+    try:
+        return json.load(open(RUTA_UUID_MAINS, encoding="utf-8")).get(_digitos(fid))
+    except Exception:
+        return None
+
+
+def guardar_uuid_main(fid, pid):
+    d = _digitos(fid)
+    if len(d) != 16 or not pid or uuid_main_guardado(d) == pid:
+        return
+    try:
+        datos = json.load(open(RUTA_UUID_MAINS, encoding="utf-8")) if os.path.isfile(RUTA_UUID_MAINS) else {}
+        datos[d] = pid
+        os.makedirs(os.path.dirname(RUTA_UUID_MAINS), exist_ok=True)
+        json.dump(datos, open(RUTA_UUID_MAINS, "w", encoding="utf-8"), indent=1)
+    except Exception as e:
+        print(f"  [Friend] could not save the Main's player_id: {e}", flush=True)
+
+
 def idiomas_de_cartas(sess):
     """{card_id: [lang, ...]} con los idiomas de las copias que la cuenta tiene de verdad
     (PlayerResources/SyncV1 paginado -> card_stocks[].language_tags; amount 0 = 1 copia, como
@@ -399,11 +426,17 @@ def main():
 
         try:
             pid = at.resolve_player_id(sess, a.target)
+            guardar_uuid_main(a.target, pid)
         except Cancelado:
             raise
         except Exception as e:
-            emitir("friend_request", "error", f"Could not find your Main: {error_legible(e)}")
-            return 1
+            # (Ale 2026-12-04, luizmont) Friend/SearchV1 a veces responde ABORTED desde algunas cuentas aunque
+            # el ID existe (desde otra cuenta si lo encuentra): se usa el player_id que ya se encontro antes.
+            pid = uuid_main_guardado(a.target)
+            if not pid:
+                emitir("friend_request", "error", f"Could not find your Main: {error_legible(e)}")
+                return 1
+            print(f"  [Friend] search failed - using the saved player_id of this Main", flush=True)
 
         # Amistad: solicitud + espera a que la Main acepte (5 min, igual que el motor).
         emitir("friend_request", "start")
