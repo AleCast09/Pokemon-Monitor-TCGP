@@ -168,17 +168,36 @@ def _digitos(fid):
     return "".join(c for c in str(fid or "") if c.isdigit())
 
 
-def uuid_main_guardado(fid):
+def _upstash(*cmd):
+    """(Ale 2026-12-04) Los player_id de los Mains se comparten entre hosts (hash zenith:main_pid en Upstash),
+    asi un host que nunca encontro ese Main tambien lo tiene. 1 comando por uso, sin red = None."""
+    url, tok = os.environ.get("LINK_REDIS_URL", ""), os.environ.get("LINK_REDIS_TOKEN", "")
+    if not url or not tok:
+        return None
     try:
-        return json.load(open(RUTA_UUID_MAINS, encoding="utf-8")).get(_digitos(fid))
+        import urllib.request
+        req = urllib.request.Request(url.rstrip("/"), data=json.dumps(list(cmd)).encode(),
+                                     headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json"})
+        return json.loads(urllib.request.urlopen(req, timeout=8).read()).get("result")
     except Exception:
         return None
 
 
+def uuid_main_guardado(fid, compartido=True):
+    try:
+        pid = json.load(open(RUTA_UUID_MAINS, encoding="utf-8")).get(_digitos(fid))
+    except Exception:
+        pid = None
+    if not pid and compartido:
+        pid = _upstash("HGET", "zenith:main_pid", _digitos(fid))
+    return pid
+
+
 def guardar_uuid_main(fid, pid):
     d = _digitos(fid)
-    if len(d) != 16 or not pid or uuid_main_guardado(d) == pid:
+    if len(d) != 16 or not pid or uuid_main_guardado(d, compartido=False) == pid:
         return
+    _upstash("HSET", "zenith:main_pid", d, pid)
     try:
         datos = json.load(open(RUTA_UUID_MAINS, encoding="utf-8")) if os.path.isfile(RUTA_UUID_MAINS) else {}
         datos[d] = pid
@@ -186,6 +205,11 @@ def guardar_uuid_main(fid, pid):
         json.dump(datos, open(RUTA_UUID_MAINS, "w", encoding="utf-8"), indent=1)
     except Exception as e:
         print(f"  [Friend] could not save the Main's player_id: {e}", flush=True)
+
+
+# (Ale 2026-12-05, luizmont) Si el juego responde ABORTED al leer las cartas Y al buscar el Main, la
+# cuenta que envia esta bloqueada: la solicitud "sale" pero nunca llega al Main. Se avisa enseguida.
+LECTURA_ABORTED = False
 
 
 def idiomas_de_cartas(sess):
@@ -214,6 +238,9 @@ def idiomas_de_cartas(sess):
             cursor = resp.next_cursor
     except Exception as e:
         print(f"  [Lang] could not read card languages: {e}", flush=True)
+        if "ABORTED" in str(e):
+            global LECTURA_ABORTED
+            LECTURA_ABORTED = True
     return mapa
 
 
@@ -432,6 +459,11 @@ def main():
         except Exception as e:
             # (Ale 2026-12-04, luizmont) Friend/SearchV1 a veces responde ABORTED desde algunas cuentas aunque
             # el ID existe (desde otra cuenta si lo encuentra): se usa el player_id que ya se encontro antes.
+            if LECTURA_ABORTED and "ABORTED" in str(e):
+                emitir("friend_request", "error",
+                       "The game is blocking this account (ABORTED on everything), so the friend request "
+                       "would never reach your Main. Try again with a different account that has this card.")
+                return 1
             pid = uuid_main_guardado(a.target)
             if not pid:
                 emitir("friend_request", "error", f"Could not find your Main: {error_legible(e)}")
