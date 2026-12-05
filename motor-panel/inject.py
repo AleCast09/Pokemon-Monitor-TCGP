@@ -5017,7 +5017,11 @@ def run_injection(args) -> int:
         # NEAR96_GP_V1 (Ale 2026-11-20): in Open Packs Only an account that is 6 or fewer packs from 96 runs in God
         # Pack mode (friend requests first, Main friendships removed after if no God Pack, a God Pack is posted
         # like any other). Not in Farm 96P (spend all hourglasses), Claim or the scan. Everything else: no requests.
-        if (_modo == "packs-only" and not getattr(args, "spend_all_hourglasses", False)
+        # NEAR96_NO_SPECIAL_V1 (Ale/Arcade 2026-12-05): never for the Special Pack (SP1, 1 per account): Arcade
+        # opened it in Open Packs Only and the near-96 accounts sent friend requests.
+        _especial = (str(_sobre.get("pack_id") or "").upper().startswith("SP")
+                     or str(_sobre.get("power_id") or "PACK_POWER_NORMAL") != "PACK_POWER_NORMAL")
+        if (_modo == "packs-only" and not _especial and not getattr(args, "spend_all_hourglasses", False)
                 and not getattr(args, "claim_only", False) and not getattr(args, "scan_only", False)
                 and not getattr(args, "solo_battles", False)):
             _faltan = _near96_missing(acct, _near96)
