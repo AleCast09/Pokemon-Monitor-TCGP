@@ -229,6 +229,49 @@ def _pack_set_code(pack_id: str) -> str:
 gp_json.short_pack_name = _pack_set_code   # json_writer looks it up at call time
 
 
+# SPECIAL_LASTPULL_V1 (Arcade/Ale 2026-12-05): the Special Pack (SP1, weekly right) must not touch
+# metadata.lastPackPulled (Lean's daily cooldown): opening it locked 129 accounts for 24 h without their
+# 2 daily packs. Its date goes to metadata.lastSpecialPackPulled (same "YYYYMMDDHHMMSS" local format).
+def _es_sobre_especial(pack_id) -> bool:
+    return str(pack_id or "").upper().startswith("SP")
+
+
+def _leer_last_pack_pulled(json_path: str):
+    try:
+        with open(json_path, "r", encoding="utf-8") as f:
+            meta = (json.load(f) or {}).get("metadata") or {}
+        return meta.get("lastPackPulled"), meta.get("lastLoggedIn")
+    except Exception:
+        return None, None
+
+
+def _marcar_sobre_especial(json_path: str, antes=None, log_fn=None) -> bool:
+    """lastSpecialPackPulled = now; lastPackPulled (and lastLoggedIn) back to what they were."""
+    if not json_path or not os.path.isfile(json_path):
+        return False
+    try:
+        with open(json_path, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        meta = data.setdefault("metadata", {})
+        meta["lastSpecialPackPulled"] = time.strftime("%Y%m%d%H%M%S", time.localtime())
+        if antes is not None:
+            for clave, valor in zip(("lastPackPulled", "lastLoggedIn"), antes):
+                if valor is None:
+                    meta.pop(clave, None)
+                else:
+                    meta[clave] = valor
+        tmp = json_path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+        os.replace(tmp, json_path)
+        return True
+    except Exception as exc:
+        if log_fn:
+            log_fn(f"[sp1] could not write lastSpecialPackPulled: {str(exc)[:120]}")
+        return False
+
+
+
 def _fix_pack_labels(json_path: str, jdata) -> None:
     """Rewrite old pulls[] entries saved with the raw pack id to the set code (once per JSON)."""
     pulls = jdata.get("pulls") if isinstance(jdata, dict) else None
@@ -3556,7 +3599,10 @@ def inject_one(
                 # Without this, we'd re-pick the same drained account every
                 # single run.
                 json_path = account.get("json_path", "")
-                if json_path and not dry_run:
+                if json_path and not dry_run and _es_sobre_especial(pack_id):
+                    # Special Pack right already used this week: only its own date, never the daily one.
+                    _marcar_sobre_especial(json_path, log_fn=lambda m: log(str(m), tag=tag))
+                elif json_path and not dry_run:
                     bumped = gp_json.bump_last_pack_pulled(
                         json_path,
                         log_fn=lambda m: log(str(m), tag=tag),
@@ -3578,7 +3624,7 @@ def inject_one(
                     except Exception as exc:
                         log(f"[!] cleanup sweep failed: {str(exc)[:200]}", tag=tag)
 
-                if not dry_run:
+                if not dry_run and not _es_sobre_especial(pack_id):
                     gp_state.mark_power_used(account["account_key"], "server_zero_power")
                 result["error"] = "verify_power_zero (server says no power)"
                 log(f"skipping - server says 0 packs. Not sending FR.", tag=tag)
@@ -3635,12 +3681,14 @@ def inject_one(
             if power == 0 and hg_cost <= 0:
                 # Free pack (rocket): zero power == no more opens today.
                 json_path = account.get("json_path", "")
-                if json_path and not dry_run:
+                if json_path and not dry_run and _es_sobre_especial(pack_id):
+                    _marcar_sobre_especial(json_path, log_fn=lambda m: log(str(m), tag=tag))
+                elif json_path and not dry_run:
                     gp_json.bump_last_pack_pulled(
                         json_path,
                         log_fn=lambda m: log(str(m), tag=tag),
                     )
-                if not dry_run:
+                if not dry_run and not _es_sobre_especial(pack_id):
                     gp_state.mark_power_used(account["account_key"], "server_zero_power")
                 result["error"] = "verify_power_zero (server says no power)"
                 log(f"skipping - server says 0 packs.", tag=tag)
@@ -4165,7 +4213,11 @@ def inject_one(
         # no power -> this account must not be touched again for cooldown_hours.
         # (Timeouts / stops / FR failures never reach here with packs spent,
         # so those accounts keep their eligibility.)
-        if not dry_run:
+        # SPECIAL_LASTPULL_V1: the Special Pack has its own weekly right, so the daily cooldown is not touched.
+        if not dry_run and _es_sobre_especial(pack_id):
+            if not result["packs_opened"] and getattr(sess, "_gp_no_power", False):
+                _marcar_sobre_especial(account.get("json_path", ""), log_fn=lambda m: log(str(m), tag=tag))
+        elif not dry_run:
             if result["packs_opened"] > 0:
                 gp_state.mark_power_used(account["account_key"], "packs_opened")
             elif getattr(sess, "_gp_no_power", False):
@@ -4222,12 +4274,15 @@ def inject_one(
         # lastPackPulled). This also bumps lastPackPulled so our own
         # cooldown gate correctly skips this account on the next run.
         if per_pack_cards and not dry_run:
+            _antes_sp = _leer_last_pack_pulled(account.get("json_path", "")) if _es_sobre_especial(pack_id) else None
             wrote = gp_json.record_pack_openings(
                 json_path=account.get("json_path", ""),
                 pack_id=pack_id,
                 packs=per_pack_cards,
                 log_fn=lambda m: log(str(m), tag=tag),
             )
+            if wrote and _antes_sp is not None:
+                _marcar_sobre_especial(account.get("json_path", ""), _antes_sp, log_fn=lambda m: log(str(m), tag=tag))
             if wrote:
                 log(f"registered {len(per_pack_cards)} pack(s) into "
                     f"{os.path.basename(account.get('json_path', ''))}", tag=tag)
