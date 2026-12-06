@@ -31,6 +31,29 @@ let ppm = null;               // { desde, sobres, propios?, logPos?, pausado?, p
 let only = null;              // aviso de Open Packs Only en 🔒-hosts: { id, desde, sobres, propios?, logPos?, miembros }
 const PPM_PAUSA_MS = 15 * 60 * 1000;   // tras un Stop, el PPM se guarda 15 min por si vuelve a dar Start
 
+// (Arcade/Ale 2026-12-06) El PPM vivia solo en memoria: cada update reinicia el bot del host y LatiasBot veia
+// "37m | 458 Packs" con el panel en 1533 min / 23648 sobres (statistics_elite_four se rompia). Ahora se guarda en
+// <motor>/reports/ppm_estado.json y al volver el bot (menos de 15 min) se sigue desde ahi.
+function rutaPpm() { const m = deps?.fastTransfer.rutaMotor(); return m ? path.join(m, 'reports', 'ppm_estado.json') : null; }
+function guardarPpm() {
+    const ruta = rutaPpm();
+    if (!ruta) return;
+    try {
+        if (!ppm) { fs.rmSync(ruta, { force: true }); return; }
+        const { restaurado, ...datos } = ppm;
+        fs.writeFileSync(ruta, JSON.stringify({ ts: Date.now(), ppm: datos }));
+    } catch (e) { /* sin archivo: solo se pierde el PPM en un reinicio */ }
+}
+function retomarPpm() {
+    const ruta = rutaPpm();
+    try {
+        const g = JSON.parse(fs.readFileSync(ruta, 'utf8'));
+        if (!g?.ppm || Date.now() - Number(g.ts) >= PPM_PAUSA_MS) return;
+        ppm = { ...g.ppm, restaurado: true };
+        log(`PPM restored after restart (${Math.round((Date.now() - ppm.desde) / 60000)} min, ${ppm.sobres + (ppm.propios || 0)} packs)`);
+    } catch (e) { /* no habia */ }
+}
+
 const log = (...a) => console.log('[reroll]', ...a);
 
 // d: { ml (monitor-link-server), fastTransfer, activo() (tiene el turno), parte() ({ i, n } o null),
@@ -38,6 +61,7 @@ const log = (...a) => console.log('[reroll]', ...a);
 function iniciar(d) {
     deps = d;
     if (!deps.fastTransfer.rutaMotor()) return;
+    retomarPpm();
     instalarPanel(deps.fastTransfer.rutaMotor());
     agregarSobresExtra(deps.fastTransfer.rutaMotor());
     // (2026-11-23) Aparte: dentro de agregarSobresExtra no corria cuando no faltaba ningun sobre (salia antes).
@@ -409,7 +433,9 @@ async function sincronizarPanel() {
     if (on) {
         inicioOn = Date.now();   // el cuadro del panel cuenta las abiertas desde este Start
         // Start de nuevo antes de 15 min: el PPM sigue desde donde iba (2026-11-01, idea de wr98).
-        if (ppm?.pausa && Date.now() - ppm.pausa.at < PPM_PAUSA_MS) {
+        // El bot se reinicio con el panel prendido (update): el PPM guardado sigue tal cual.
+        if (ppm?.restaurado && !ppm.pausa) delete ppm.restaurado;
+        else if (ppm?.pausa && Date.now() - ppm.pausa.at < PPM_PAUSA_MS) {
             ppm.pausado = (ppm.pausado || 0) + (Date.now() - ppm.pausa.at);
             delete ppm.pausa;
         } else ppm = null;
@@ -427,6 +453,7 @@ async function sincronizarPanel() {
             ppm.pausa = { at: Date.now() };
         }
     }
+    guardarPpm();
 }
 
 // Aviso de Open Packs Only en 🔒-hosts (Ale 2026-11-09): al dar Start en Only Pack se manda una tarjeta (imagen)
@@ -508,6 +535,7 @@ async function revisarPpm() {
     } catch (e) {
         log('PPM report failed:', e?.message || e);
     } finally {
+        guardarPpm();
         setTimeout(revisarPpm, espera * 60 * 1000);
     }
 }
@@ -1324,7 +1352,7 @@ async function ciclo() {
                 guardarEstado(motor, estado);
                 anotarAbiertas(motor, abiertasTanda);
                 escribirEstadoPanel().catch(() => {});
-                if (ppm && !soloSobres(s)) ppm.sobres += sobres;   // los de Only Pack no van al PPM
+                if (ppm && !soloSobres(s)) { ppm.sobres += sobres; guardarPpm(); }   // los de Only Pack no van al PPM
                 if (only) only.sobres += sobres;
                 log(`${sobres} pack(s) opened for ${m.discord_id}`);
             } finally {
