@@ -1708,6 +1708,8 @@ class GodPackGui(QMainWindow):
                 self.w_spend_all.setChecked(bool(data.get("spend_all_hourglasses", False)))
                 self.w_claim_rewards.setChecked(bool(data.get("claim_rewards", False)))
                 marcados = data.get("pack_ids")
+                if not (isinstance(marcados, list) and marcados) and data.get("pack_id"):
+                    marcados = [str(data.get("pack_id"))]   # old config: tick the pack it used
                 if isinstance(marcados, list) and marcados:
                     for i in range(self.w_pack_multi.count()):
                         it = self.w_pack_multi.item(i)
@@ -1721,8 +1723,9 @@ class GodPackGui(QMainWindow):
     def _save_settings(self):
         data = {
             "collectors": self._collectors_list(),
-            "pack_id": self.w_pack.currentData(),
-            "pack_ids": self._packs_ticked(),   # Open Packs Only: several packs, the accounts take turns
+            # MULTI_PACK_GP_V1 (Arcade 2026-12-08): both run modes use the ticked list; pack_id = the first one.
+            "pack_id": (self._packs_ticked() or [self.w_pack.currentData()])[0],
+            "pack_ids": self._packs_ticked(),   # Selected packs for either run mode
             "spend_all_hourglasses": self.w_spend_all.isChecked(),
             "claim_rewards": self.w_claim_rewards.isChecked(),
             "packs": self.w_packs.value(),
@@ -1788,7 +1791,7 @@ class GodPackGui(QMainWindow):
                 "or switch Run mode to 'Open Packs Only'.",
             )
             return []
-        if run_mode == "packs-only" and not self._packs_ticked():
+        if not self._packs_ticked():
             QMessageBox.warning(self, "No pack", "Tick at least one pack in 'Packs to Open'.")
             return []
         sobres = self._packs_for_run()
@@ -1934,17 +1937,17 @@ class GodPackGui(QMainWindow):
                 w.setEnabled(is_gp)
             except Exception:
                 pass
-        # God Pack: one pack (combo). Open Packs Only: tick several (list).
+        # Both run modes use the multi-pack checklist; keep the single-pack combo hidden.
         try:
-            self._pack_one_field.setVisible(is_gp)
-            self._pack_multi_field.setVisible(not is_gp)
-            self.w_pack_multi_hint.setVisible(not is_gp)
+            self._pack_one_field.setVisible(False)
+            self._pack_multi_field.setVisible(True)
+            self.w_pack_multi_hint.setVisible(True)
             self._update_pack_multi_hint()
         except Exception:
             pass
 
     def _packs_ticked(self) -> list[str]:
-        """Pack ids ticked in the Open Packs Only list (in list order)."""
+        """Pack ids ticked in the shared multi-pack list (in list order)."""
         out = []
         try:
             for i in range(self.w_pack_multi.count()):
@@ -1956,12 +1959,8 @@ class GodPackGui(QMainWindow):
         return out
 
     def _packs_for_run(self) -> list[str]:
-        """Packs this run opens: the ticked ones in Open Packs Only, else the combo's one."""
-        if (self.w_run_mode.currentData() or "godpack") == "packs-only":
-            ticked = self._packs_ticked()
-            if ticked:
-                return ticked
-        return [self.w_pack.currentData() or DEFAULT_PAID_PACK_ID]
+        """Packs selected for this run, shared by God Pack and Open Packs Only."""
+        return self._packs_ticked()
 
     def _update_pack_multi_hint(self):
         try:
@@ -2250,7 +2249,11 @@ class GodPackGui(QMainWindow):
         from threading import Thread, Event
         from scripts.god_pack.ppm_monitor import start_ppm_loop
 
-        current_pack_name = self.w_pack.currentText()
+        current_pack_name = " + ".join(
+            self.w_pack_multi.item(i).text()
+            for i in range(self.w_pack_multi.count())
+            if self.w_pack_multi.item(i).checkState() == Qt.Checked
+        )
         interval_mins = self.w_ppm_interval.value() if hasattr(self, "w_ppm_interval") else 5
 
         self._save_settings()
@@ -2263,9 +2266,13 @@ class GodPackGui(QMainWindow):
         solo_sobres = (self.w_run_mode.currentData() or "godpack") == "packs-only"
         webhook_target = "" if (comunidad or solo_sobres) else self.w_ppm_webhook.text().strip()
         if webhook_target:
-            Thread(target=start_ppm_loop, args=(webhook_target, current_pack_name, interval_mins,
-                                                self.w_host_name.text().strip() or "Host", self._ppm_stop),
-                   daemon=True).start()
+            self._ppm_thread = Thread(
+                target=start_ppm_loop,
+                args=(webhook_target, current_pack_name, interval_mins,
+                      self.w_host_name.text().strip() or "Host", self._ppm_stop),
+                daemon=True,
+            )
+            self._ppm_thread.start()
 
     def _spawn_powershell_tail(self, log_path):
         if sys.platform != "win32":

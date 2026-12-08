@@ -837,10 +837,13 @@ function infoFarm() {
         sobre: sobresDelPanel(s).map(p => nombreDeSobre(motor, p)).join(' + ') };
 }
 
-// Sobres que abre el panel: en Open Packs Only los marcados (pack_ids, varios = las cuentas se turnan); si no, pack_id.
+// Sobres que abre el panel: los marcados (pack_ids, varios = las cuentas se turnan); si no, pack_id.
+// (Arcade 2026-12-08) God Pack tambien usa la lista. Un panel viejo en God Pack guarda pack_ids de Open
+// Packs Only que no son su sobre: ahi la lista solo vale si empieza con pack_id (el panel nuevo lo garantiza).
 function sobresDelPanel(s) {
     const uno = s.pack_id || 'CN001_0010_00_000';
-    if ((s.run_mode || 'godpack') !== 'packs-only' || !Array.isArray(s.pack_ids) || !s.pack_ids.length) return [uno];
+    if (!Array.isArray(s.pack_ids) || !s.pack_ids.length) return [uno];
+    if ((s.run_mode || 'godpack') !== 'packs-only' && String(s.pack_ids[0]) !== String(uno)) return [uno];
     return s.pack_ids.map(String);
 }
 
