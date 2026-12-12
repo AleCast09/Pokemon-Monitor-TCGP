@@ -232,6 +232,16 @@ gp_json.short_pack_name = _pack_set_code   # json_writer looks it up at call tim
 # SPECIAL_LASTPULL_V1 (Arcade/Ale 2026-12-05): the Special Pack (SP1, weekly right) must not touch
 # metadata.lastPackPulled (Lean's daily cooldown): opening it locked 129 accounts for 24 h without their
 # 2 daily packs. Its date goes to metadata.lastSpecialPackPulled (same "YYYYMMDDHHMMSS" local format).
+def _ultimo_reinicio_especial(now=None) -> float:
+    """Unix ts of the last weekly Special Pack reset (Saturday 01:00 UTC)."""
+    from datetime import timezone, timedelta
+    ahora = datetime.fromtimestamp(now if now is not None else time.time(), tz=timezone.utc)
+    r = (ahora - timedelta(days=(ahora.weekday() - 5) % 7)).replace(hour=1, minute=0, second=0, microsecond=0)
+    if r > ahora:
+        r -= timedelta(days=7)
+    return r.timestamp()
+
+
 def _es_sobre_especial(pack_id) -> bool:
     return str(pack_id or "").upper().startswith("SP")
 
@@ -709,6 +719,7 @@ def discover_accounts(
     json_dir: Optional[str],
     accounts_dir: str,
     cooldown_hours: float,
+    pack_id: str = "",
 ) -> list[dict]:
     """
     Discover XML+JSON credential pairs and filter by cooldown.
@@ -756,6 +767,11 @@ def discover_accounts(
     skipped_gp_mode = 0
     now = time.time()
     cooldown_seconds = cooldown_hours * 3600.0
+    _sp_reinicio = _ultimo_reinicio_especial(now) if _es_sobre_especial(pack_id) else 0.0
+    if _sp_reinicio:
+        log("Special Pack: accounts that already opened it since the weekly reset "
+            f"({datetime.fromtimestamp(_sp_reinicio).strftime('%Y-%m-%d %H:%M')} local) are skipped; "
+            "the daily pack timer is ignored")
     # Bot's own "packs used / 0 power" record (reports/god_pack_state.json),
     # loaded ONCE — the whole cooldown decision is offline.
     power_used = gp_state.power_used_map()
@@ -823,20 +839,32 @@ def discover_accounts(
         #   3. our own last_power_used   (packs opened or server said 0 power)
         # Only if ALL are empty is the account treated as never-opened.
         last_pack_pulled_raw = str(meta.get("lastPackPulled", "") or "").strip()
-        src_ts = {
-            "lastPackPulled": _parse_last_pack_pulled(last_pack_pulled_raw),
-            "pulls[]": _last_pull_ts(jdata),
-            "bot_record": float(power_used.get(base_name, 0)),
-        }
-        last_used_src, last_used_ts = max(src_ts.items(), key=lambda kv: kv[1])
-        if last_used_ts > 0 and (now - last_used_ts) < cooldown_seconds:
-            skipped_cooldown += 1
-            if skipped_cooldown <= 5:  # only log first few to avoid spam
-                age_hours = (now - last_used_ts) / 3600.0
-                log(f"cooldown (offline skip): {base_name} "
-                    f"last used {age_hours:.1f}h ago via {last_used_src} "
-                    f"(need {cooldown_hours}h)")
-            continue
+        # SPECIAL_WEEKLY_V1 (Arcade 2026-12-12): the Special Pack has its own weekly right. Only
+        # metadata.lastSpecialPackPulled counts (not the daily packs), and the account is ready again
+        # after the game's weekly reset (Saturday 01:00 UTC), not after a fixed 24h/168h.
+        if _sp_reinicio:
+            last_used_ts = _parse_last_pack_pulled(str(meta.get("lastSpecialPackPulled", "") or "").strip())
+            if last_used_ts > 0 and last_used_ts >= _sp_reinicio:
+                skipped_cooldown += 1
+                if skipped_cooldown <= 5:
+                    log(f"cooldown (offline skip): {base_name} already opened this week's Special Pack "
+                        f"({(now - last_used_ts) / 3600.0:.1f}h ago via lastSpecialPackPulled)")
+                continue
+        else:
+            src_ts = {
+                "lastPackPulled": _parse_last_pack_pulled(last_pack_pulled_raw),
+                "pulls[]": _last_pull_ts(jdata),
+                "bot_record": float(power_used.get(base_name, 0)),
+            }
+            last_used_src, last_used_ts = max(src_ts.items(), key=lambda kv: kv[1])
+            if last_used_ts > 0 and (now - last_used_ts) < cooldown_seconds:
+                skipped_cooldown += 1
+                if skipped_cooldown <= 5:  # only log first few to avoid spam
+                    age_hours = (now - last_used_ts) / 3600.0
+                    log(f"cooldown (offline skip): {base_name} "
+                        f"last used {age_hours:.1f}h ago via {last_used_src} "
+                        f"(need {cooldown_hours}h)")
+                continue
 
         # 2026-11-07 (Ale): the host's own accounts follow the panel's Run Mode like the lent ones:
         # God Pack -> only GP-eligible accounts; Open Packs Only -> only the locked ones (still missing packs).
@@ -4985,6 +5013,8 @@ def run_injection(args) -> int:
         json_dir=getattr(args, "json_dir", None),
         accounts_dir=args.accounts_dir,
         cooldown_hours=args.cooldown_hours,
+        pack_id="" if (getattr(args, "claim_only", False) or getattr(args, "solo_battles", False)
+                       or getattr(args, "scan_only", False)) else args.pack_id,
     )
     if not accounts:
         # 2026-11-06 (Ale): not an error - every account is resting (opened in the last cooldown hours).
