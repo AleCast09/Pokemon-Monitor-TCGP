@@ -1051,12 +1051,21 @@ async function pedirXml(discordId, nombres, timeoutMs = 45000) {
 // cache: discordId -> { ts, cuentas, mapaCopias }. precargar() se llama al empezar cada interaccion de
 // comunidad; despues mapaCopiasDe/cuentasPorCartaDe/shinedustDe responden al instante.
 const cache = new Map();
+// (2026-12-14) MEMORIA: los resumenes de los 34 miembros pesan ~780 MB de JSON (hasta 120 MB uno) y en memoria
+// ocupan varias veces eso. Antes se quedaban para siempre: el bot llegaba a 4 GB, se trababa 30-60 s limpiando
+// memoria y se caia (heap out of memory). Ahora se sueltan tras CACHE_LIBRE_MS sin uso.
+const CACHE_LIBRE_MS = 30 * 60 * 1000;
+const tocarCache = (discordId) => { const c = cache.get(String(discordId)); if (c) c.usado = Date.now(); return c; };
+setInterval(() => {
+    const limite = Date.now() - CACHE_LIBRE_MS;
+    for (const [id, c] of cache) if ((c.usado || 0) < limite) cache.delete(id);
+}, 60 * 1000).unref();
 
 async function precargar(discordId) {
     await asegurarTablas();
     const fila = await db.get(`SELECT ts FROM link_resumen WHERE discord_id = ?`, [String(discordId)]);
     if (!fila) { cache.delete(String(discordId)); return false; }
-    const c = cache.get(String(discordId));
+    const c = tocarCache(discordId);
     if (c && c.ts === fila.ts) return true;
     const r = await resumenDe(discordId);
     if (!r) return false;
@@ -1067,8 +1076,28 @@ async function precargar(discordId) {
         for (const [id, n] of Object.entries(cuenta.c || {})) (mapaCopias[id] ||= []).push({ fileName: cuenta.f, cantidad: n });
     }
     for (const id of Object.keys(mapaCopias)) mapaCopias[id].sort((a, b) => b.cantidad - a.cantidad);
-    cache.set(String(discordId), { ts: fila.ts, cuentas: r.cuentas, crudas, ajustes: r.ajustes, mapaCopias, wishlist: r.wishlist });
+    cache.set(String(discordId), { ts: fila.ts, usado: Date.now(), cuentas: r.cuentas, crudas, ajustes: r.ajustes, mapaCopias, wishlist: r.wishlist });
     return true;
+}
+
+// (2026-12-14) "Quien tiene esta carta" para muchos miembros a la vez (🙋 pedido de ayuda): si el miembro no esta
+// en memoria se lee su resumen solo para esa carta y NO se guarda (antes cargaba a todos los miembros en linea
+// completos de una vez: GBs de memoria).
+async function cuentasConCartaLigero(discordId, cartaId) {
+    await asegurarTablas();
+    const fila = await db.get(`SELECT ts FROM link_resumen WHERE discord_id = ?`, [String(discordId)]);
+    if (!fila) return [];
+    const c = tocarCache(discordId);
+    if (c && c.ts === fila.ts) return cuentasPorCartaDe(discordId, cartaId);
+    const r = await resumenDe(discordId);
+    if (!r) return [];
+    const salida = [];
+    for (const cuenta of r.cuentas || []) {
+        const aj = r.ajustes?.accounts?.[claveCuenta(cuenta.f)];
+        const n = aj ? aplicarAjuste(cuenta.c, aj)[cartaId] : cuenta.c?.[cartaId];
+        if (n) salida.push({ fileName: cuenta.f, cantidad: n });
+    }
+    return salida.sort((a, b) => b.cantidad - a.cantidad);
 }
 
 // Momento del ultimo resumen cargado (para que las caches por usuario se renueven cuando cambia).
@@ -1078,11 +1107,11 @@ function resumenTs(discordId) {
 
 // Ids de la wishlist del miembro, o null si su Monitor Link no la mando.
 function wishlistDe(discordId) {
-    return cache.get(String(discordId))?.wishlist || null;
+    return tocarCache(discordId)?.wishlist || null;
 }
 
 function mapaCopiasDe(discordId) {
-    return cache.get(String(discordId))?.mapaCopias || {};
+    return tocarCache(discordId)?.mapaCopias || {};
 }
 
 function cuentasPorCartaDe(discordId, cartaId) {
@@ -1091,7 +1120,7 @@ function cuentasPorCartaDe(discordId, cartaId) {
 
 // Mismo formato que buscarShinedustTodasCuentas de bot.js.
 function shinedustDe(discordId) {
-    return (cache.get(String(discordId))?.cuentas || [])
+    return (tocarCache(discordId)?.cuentas || [])
         .filter(c => typeof c.d === 'number')
         .map(c => ({ nombreCuenta: (c.n && c.n !== '0') ? c.n : c.f, valor: c.d, fileNameXml: c.f, archivoJson: c.f }))
         .sort((a, b) => b.valor - a.valor);
@@ -1116,8 +1145,8 @@ function limpiarAjustes(a) {
 
 // Copias de una cuenta con sus ajustes: JSON - cartas que ya no tiene + las nuevas - lo ya tradeado.
 function aplicarAjuste(c, aj) {
+    if (!aj) return c || {};   // (2026-12-14) sin ajustes no se copia (antes duplicaba todas las cartas en memoria)
     const out = { ...(c || {}) };
-    if (!aj) return out;
     for (const id of aj.notOwned || []) delete out[id];
     for (const id of aj.extra || []) if (!out[id]) out[id] = 1;
     for (const [id, n] of Object.entries(aj.traded || {})) {
@@ -1158,20 +1187,20 @@ async function anotarAjusteMiembro(discordId, fileName, cambio) {
 
 // Copias SIN ajustes (las del JSON de Kevin/Leanny tal cual), para calcular la sincronizacion.
 function cartasCrudasMiembro(discordId, fileName) {
-    const c = (cache.get(String(discordId))?.crudas || []).find(x => claveCuenta(x.f) === claveCuenta(fileName));
+    const c = (tocarCache(discordId)?.crudas || []).find(x => claveCuenta(x.f) === claveCuenta(fileName));
     return c ? { ...(c.c || {}) } : null;
 }
 
 // Cartas {id: copias} de una cuenta del miembro (de su resumen), para 📦 Bulk trade.
 function cartasDeCuentaMiembro(discordId, fileName) {
     const sin = (n) => String(n || '').replace(/\.xml$/i, '').toLowerCase();
-    const c = (cache.get(String(discordId))?.cuentas || []).find(x => sin(x.f) === sin(fileName));
+    const c = (tocarCache(discordId)?.cuentas || []).find(x => sin(x.f) === sin(fileName));
     return c ? { ...(c.c || {}) } : null;
 }
 
 // Todas las cuentas del resumen, con la forma de cuentasJson de fast-transfer.js.
 function cuentasDe(discordId) {
-    return (cache.get(String(discordId))?.cuentas || []).map(c => ({
+    return (tocarCache(discordId)?.cuentas || []).map(c => ({
         // Un nombre "0" o vacio en el JSON no sirve para reconocer la cuenta: se usa el del archivo.
         archivoJson: c.f, fileNameXml: c.f, nombreCuenta: (c.n && c.n !== '0') ? c.n : c.f, valorJson: typeof c.d === 'number' ? c.d : null
     }));
@@ -1243,5 +1272,5 @@ async function estadoAgente(discordId) {
 // Ultimo Monitor Link publicado ({ version, url }) para el mensaje de bienvenida.
 const ultimoMonitorLink = () => ultimoAhk();
 
-module.exports = { estadoCuentasComunidad, duenoDe, juegoDeAmigo, amigosDe, mainDe, guardarMainManual, direccionPublicada, ultimoMonitorLink, anotarHost, registrar, crearCodigo, armarClave, publicarDireccion, resumenDe, estadoAgente, vinculados, pedirCarpeta, estadoCarpeta, pedirXml, pedirAccion, anotarAjusteMiembro, cartasCrudasMiembro, cartasDeCuentaMiembro, cuentasDe, wishlistDe, resumenTs, precargar, mapaCopiasDe, cuentasPorCartaDe, shinedustDe, proxiesCompartidas, normalizarProxy, cuentasReroll, pedirXmlReroll, anotarSobresReroll, entregarSobresReroll, miembrosConSobresPendientes,
+module.exports = { estadoCuentasComunidad, duenoDe, juegoDeAmigo, amigosDe, mainDe, guardarMainManual, direccionPublicada, ultimoMonitorLink, anotarHost, registrar, crearCodigo, armarClave, publicarDireccion, resumenDe, estadoAgente, vinculados, pedirCarpeta, estadoCarpeta, pedirXml, pedirAccion, anotarAjusteMiembro, cartasCrudasMiembro, cartasDeCuentaMiembro, cuentasDe, wishlistDe, resumenTs, precargar, mapaCopiasDe, cuentasPorCartaDe, cuentasConCartaLigero, shinedustDe, proxiesCompartidas, normalizarProxy, cuentasReroll, pedirXmlReroll, anotarSobresReroll, entregarSobresReroll, miembrosConSobresPendientes,
     usarParteReroll, escribirProxiesMotor, xmlRerollPorHostActivo, pasarSobresAlHostActivo };

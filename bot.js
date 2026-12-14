@@ -54,10 +54,8 @@ fastTransfer.init({
     // ⚡ Get these cards (All Missions): la Main de quien pide (Monitor Link "My Main ID" o Dragonite).
     mainDe: async (userId) => (await destinosComunidad(userId).catch(() => []))[0] || null,
     vinculados: () => monitorLink.vinculados(),
-    cuentasConCarta: async (discordId, cartaId) => {
-        if (!(await monitorLink.precargar(discordId).catch(() => false))) return [];
-        return monitorLink.cuentasPorCartaDe(discordId, cartaId);
-    },
+    // (2026-12-14) sin cargar al miembro entero en memoria (el pedido de ayuda recorre a todos los miembros en linea)
+    cuentasConCarta: (discordId, cartaId) => monitorLink.cuentasConCartaLigero(discordId, cartaId),
     pedirXml: (discordId, nombres) => monitorLink.pedirXml(discordId, nombres),
     pedirAccion: (discordId, accion, timeoutMs) => monitorLink.pedirAccion(discordId, accion, timeoutMs),
     // Ajustes de copias (sincronizacion con el juego + lo tradeado), sin tocar los JSON de Kevin/Leanny.
