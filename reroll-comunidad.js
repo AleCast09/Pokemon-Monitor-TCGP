@@ -1693,6 +1693,7 @@ async function correrFill96(t) {
                     extra.push('--pack-targets', archivo);
                 }
                 log(`fill96 ${t.tipo}: ${nombres.length} account(s) of ${t.id}`);
+                const inicioLote = Date.now();
                 await correrInject(motor, dir, s, nombres.length, t.id, false, {
                     modo: 'packs-only', gastar: t.tipo === 'open96', extra, parallel: t.tipo === 'open96' && /^(1|true|si|yes)$/i.test(String(process.env.HOST_PRINCIPAL || '')) ? 10 : 3,   // Farm 96P de a 10: por ahora solo el host de Ale (2026-11-20)
                     stopFile: t.stopFile, logFile: 'farm96.log',
@@ -1706,6 +1707,9 @@ async function correrFill96(t) {
                         else if (/\] pack opened cards=/.test(l)) { pub.sobres++; avisar(); }
                     }
                 });
+                // (Qing 2026-12-13) Como el GP farm: las que el motor anoto como probablemente baneadas se marcan
+                // (ningun farm las vuelve a abrir y Monitor Link las muestra "Banned?").
+                await revisarBaneadas(motor, inicioLote, t.id, nombres).catch(e => log('fill96 banned check failed:', e?.message || e));
                 if (t.tipo !== 'scan') {
                     const porArchivo = Object.fromEntries(lote.map(c => [claveXml(c.f), c]));
                     for (const nombre of nombres) {
