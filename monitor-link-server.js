@@ -909,7 +909,8 @@ async function pedirXmlReroll(discordId, nombres) {
 // Cuentas de proxies que ya no sirven (2026-11-09, Ale: las de DataImpulse regaladas se quedaron sin
 // trafico -> "407 TRAFFIC_EXHAUSTED" y todos los logins fallaban). Se ignoran aunque alguien las siga
 // compartiendo. Va la huella (sha256 del usuario sin lo que sigue a "__", primeros 16), no el usuario.
-const CUENTAS_PROXY_BLOQUEADAS = new Set(['dd985ff0b1b1192f']);
+// 2026-12-15 (Arcade): c52834783064eb27 = 10 proxies vencidas que compartia un miembro (UNAVAILABLE / login fallido).
+const CUENTAS_PROXY_BLOQUEADAS = new Set(['dd985ff0b1b1192f', 'c52834783064eb27']);
 const proxyBloqueado = (usuario) => CUENTAS_PROXY_BLOQUEADAS.has(
     crypto.createHash('sha256').update(String(usuario).split('__')[0]).digest('hex').slice(0, 16));
 
