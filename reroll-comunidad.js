@@ -1624,6 +1624,8 @@ async function correrFill96(t) {
         //   open2  = solo los 2 sobres gratis, en las cuentas con 24 h desde su ultimo sobre (sin relojes).
         //   open96 = sobres gratis + relojes hasta llegar a 96 (el motor para en lo que le falta a cada una).
         const cooldown = num(process.env.REROLL_COOLDOWN_HORAS, 24) * 3600 * 1000;
+        // (cy 2026-12-14) Sin cuentas bloqueadas (todas ya tienen 96+ y van al GP farm) no es "faltan 24 h".
+        if ((t.tipo === 'open2' || t.tipo === 'open96') && !lista.length) { pub.error = 'no_accounts'; return; }
         if (t.tipo === 'open2') {
             const estado0 = leerEstado(motor), ahora = Date.now();
             lista = lista.filter(c => ahora - Math.max(msDeLean(c.l), estado0[`${t.id}|${c.f}`] || 0) >= cooldown);

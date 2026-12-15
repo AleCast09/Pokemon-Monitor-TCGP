@@ -17903,7 +17903,7 @@ async function panelRerollers(guild = null) {
 // llega tambien por DM.
 const fill96Mod = () => require('./reroll-comunidad.js');
 const FILL96_ERRORES = {
-    no_accounts: 'You have no lent accounts that are not GP-eligible yet.',
+    no_accounts: 'Nothing to farm: all your lent accounts already have **96+ packs**, so they are GP-eligible and the community **GP farm** opens them. Farm 96P is only for accounts that have not reached 96 yet.',
     none_ready: 'None of your accounts is ready: they need **24 h** since their last pack.',
     no_special: 'There is no special pack in the engine right now.',
     nothing_to_open: 'None of your checked accounts has free packs or hourglasses right now.',
