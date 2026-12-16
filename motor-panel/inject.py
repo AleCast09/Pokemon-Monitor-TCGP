@@ -2979,6 +2979,88 @@ def _solo_battles(account: dict, sess, tag: str = "") -> int:
     return ganadas
 
 
+_gold_lock = threading.Lock()
+
+
+def _note_gold_frames(account: dict, sess, tag: str = "") -> None:
+    """GOLD_FRAMES_V1 (Ale 2026-12-15): cards with the GOLD BORDER this account has -> one line in
+    reports/gold_frames.jsonl ({ts, xml, owner, cards}). Monitor Pokemon uploads it so Gold Cards can list them and
+    trade them in one go. The frames come in field 20 of player_resources ({1: card_id, 2: "GOLD_FRAME_...", 3: amount}),
+    which our pb2 does not know. At most once a day per account (reports/gold_checked.json). Never fatal."""
+    try:
+        xml = Path(account.get("xml_path") or account.get("json_path") or "").name
+        if not xml:
+            return
+        owner = _fr_owner()
+        key = f"{owner}|{xml.lower()}"
+        checked_path = PROJECT_ROOT / "reports" / "gold_checked.json"
+        with _gold_lock:
+            try:
+                checked = json.loads(checked_path.read_text(encoding="utf-8"))
+            except Exception:
+                checked = {}
+            if time.time() - float(checked.get(key, 0)) < 24 * 3600:
+                return
+        from engine.takasho.schema.lettuce_server.player_api import player_resources_sync_v1_pb2 as _ps
+
+        def fields(data):
+            i, out = 0, []
+
+            def varint():
+                nonlocal i
+                v, sh = 0, 0
+                while True:
+                    b = data[i]; i += 1
+                    v |= (b & 0x7F) << sh; sh += 7
+                    if b < 0x80:
+                        return v
+            while i < len(data):
+                tag_ = varint()
+                num, typ = tag_ >> 3, tag_ & 7
+                if typ == 0:
+                    out.append((num, varint()))
+                elif typ == 2:
+                    n = varint(); out.append((num, data[i:i + n])); i += n
+                elif typ == 1:
+                    i += 8
+                elif typ == 5:
+                    i += 4
+                else:
+                    break
+            return out
+        cards, cursor = [], ""
+        for _ in range(50):
+            resp = sess._call("/takasho.schema.lettuce_server.player_api.PlayerResources/SyncV1",
+                              _ps.PlayerResourcesSyncV1.Types.Request(cursor=cursor),
+                              _ps.PlayerResourcesSyncV1.Types.Response)
+            for num, val in fields(resp.player_resources.SerializeToString()):
+                if num != 20 or not isinstance(val, (bytes, bytearray)):
+                    continue
+                f = dict(fields(val))
+                cid = f.get(1, b"").decode("utf-8", "ignore")
+                frame = f.get(2, b"").decode("utf-8", "ignore")
+                if cid and "GOLD" in frame.upper() and cid not in cards:
+                    cards.append(cid)
+            if not resp.has_next:
+                break
+            cursor = resp.next_cursor
+        path = PROJECT_ROOT / "reports" / "gold_frames.jsonl"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with _gold_lock:
+            with open(path, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps({"ts": int(time.time() * 1000), "xml": xml, "owner": owner, "cards": cards}) + "\n")
+            try:
+                checked = json.loads(checked_path.read_text(encoding="utf-8"))
+            except Exception:
+                checked = {}
+            checked[key] = time.time()
+            checked_path.write_text(json.dumps(checked), encoding="utf-8")
+        if cards:
+            log(f"[gold] {len(cards)} card(s) with the gold border: {', '.join(cards[:5])}", tag=tag)
+    except Exception as exc:
+        log(f"[gold] could not read gold borders: {' '.join(str(exc).split())[:120]}", tag=tag)
+
+
 def _daily_login(sess, tag: str = "") -> bool:
     """DAILY_LOGIN_V1 (Arcade 2026-11-24: "the welcome back screen appears, even if I open daily packs"): the engine
     skipped System/LoginV1, so the game never counted the day (30-day login gifts, login events). The real client
@@ -3459,6 +3541,7 @@ def inject_one(
     # DAILY_LOGIN_V1 (Arcade 2026-11-24): the daily login (30-day gifts, login events) never counted here.
     if not dry_run:
         _daily_login(sess, tag)
+        _note_gold_frames(account, sess, tag)
     if solo_battles:
         if not dry_run:
             result["battles"] = _solo_battles(account, sess, tag)

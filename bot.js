@@ -97,6 +97,8 @@ fastTransfer.init({
     },
     cuentasMiembro: (discordId) => monitorLink.cuentasDe(discordId),
     precargarMiembro: (discordId) => monitorLink.precargar(discordId),
+    // ✨ Cartas con borde dorado (Ale 2026-12-15): Upstash zenith:gold_frames (GP farm + Scan).
+    doradasTodas: () => hostComunidad.doradasTodas(), guardarDoradas: (lista) => hostComunidad.guardarDoradas(lista),
     auditarStockCarta, construirEmbedDetalleCarta, obtenerCanalComando,
     // ⚡ Fast Farm: mismas reglas y tablas que el Farm Tickets con MuMu.
     formatearFriendId, ticketsFarmeadosHoy, cuentasPoolFarmTickets, cuentasYaUsadasParaId,
@@ -8008,6 +8010,7 @@ if (comunidad.hayComunidad()) {
         marcarBaneada: hostComunidad.marcarBaneada, baneadas: hostComunidad.baneadas, webhookGp: hostComunidad.webhookGp,
         bloqueados: hostComunidad.bloqueados,
         subirGodPacks: hostComunidad.subirGodPacks, godPacksComunidad: hostComunidad.godPacksComunidad,
+        guardarDoradas: hostComunidad.guardarDoradas,
         versionesGodPacks: hostComunidad.versionesGodPacks, guardarWebhookGp: hostComunidad.guardarWebhookGp,
         nombreMain: (codigo) => comunidad.nombreDeFriendId(codigo),
         ultimaRelease: hostComunidad.ultimaRelease, estaAlDia: hostComunidad.estaAlDia,
@@ -11357,6 +11360,13 @@ async function construirEmbedGruposSerie(gruposDisponibles, mapaCategorias, tota
             .setLabel(`Group ${otraLetra} ➡️`)
             .setStyle(ButtonStyle.Secondary)] : [])
     ));
+    // ✨ Gold Cards (Ale 2026-12-15): todas las cartas con BORDE DORADO de sus cuentas, de cualquier expansion, y un
+    // escaneo para encontrarlas (fast-transfer.js: fast_goldlist / fast_goldscan).
+    if (prefijo === 'goldcards') {
+        componentes.push(new ActionRowBuilder().addComponents(
+            new ButtonBuilder().setCustomId('fast_goldlist').setLabel('✨ Gold border cards').setStyle(ButtonStyle.Success),
+            new ButtonBuilder().setCustomId('fast_goldscan').setLabel('🔍 Scan for gold cards').setStyle(ButtonStyle.Secondary)));
+    }
 
     const payload = { embeds: [embed], components: componentes };
     if (archivos.length) payload.files = archivos;
@@ -12214,7 +12224,8 @@ async function manejarInteraccionPrincipal(interaction) {
     // no se pueden usar: cada uno usa los de la lista que pidio. (Igual usaban las cuentas de quien tocaba.)
     if ((interaction.isButton() || interaction.isStringSelectMenu())
         && (interaction.customId.startsWith('fast_') || interaction.customId.startsWith('shinedust_reporte::'))
-        && !/^fast_(lend|use)::/.test(interaction.customId)) {
+        && !/^fast_(lend|use)::/.test(interaction.customId)
+        && !/^fast_gold(list|scan)$/.test(interaction.customId)) {   // ✨ del panel de Gold Cards: cada uno ve lo suyo (respuesta privada)
         const dueno = interaction.message?.interactionMetadata?.user?.id || interaction.message?.interaction?.user?.id;
         if (dueno && dueno !== interaction.user.id) {
             return interaction.reply({ content: `🔒 This list belongs to <@${dueno}>. Use **/shinedust** to get your own.`, ephemeral: true, allowedMentions: { parse: [] } }).catch(() => {});

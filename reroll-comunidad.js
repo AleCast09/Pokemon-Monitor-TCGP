@@ -73,6 +73,7 @@ function iniciar(d) {
     setTimeout(() => anotarGpMuertos(deps.fastTransfer.rutaMotor()).catch(e => log('dead God Pack cleanup:', e?.message || e)), 90 * 1000);
     // Cada 5 min (cuota de Upstash: 3 hosts cada 1 min eran ~130k pedidos al mes solo para esto).
     setInterval(() => sincronizarGodPacks().catch(e => log('God Pack list sync failed:', e?.message || e)), 5 * 60 * 1000);
+    setInterval(() => subirDoradas().catch(e => log('gold border sync failed:', e?.message || e)), 2 * 60 * 1000);
     instalarArchivoMotor(deps.fastTransfer.rutaMotor(), 'inject.py', ['scripts', 'god_pack', 'inject.py'],
         INJECT_ORIGINAL, '_limit_collectors', 'own accounts follow the Run Mode, ~36 packs/min in total, packs saved as their set (C1)',
         // (2026-11-06, Ale) Un Main quedo con soft ban de amigos: un host con su inject.py propio mandaba a 13 Mains
@@ -104,7 +105,8 @@ function iniciar(d) {
         // (2026-11-25, Arcade) CLAIM_COUNTER_V1: Solo cobrar / Batallas mueven los contadores del panel.
         // (2026-11-28, Arcade) NEAR96_NO_MAINS_V1: cuenta cerca de 96 sin Mains en linea espera 1 min y se salta.
         // (2026-12-12, Arcade) SPECIAL_WEEKLY_V1: el Special Pack solo mira lastSpecialPackPulled y el reinicio del sabado 01:00 UTC.
-        'SPECIAL_WEEKLY_V1');
+        // (2026-12-15, Ale) GOLD_FRAMES_V1: al entrar a cada cuenta anota sus cartas con borde dorado (reports/gold_frames.jsonl, 1 vez al dia).
+        'GOLD_FRAMES_V1');
     // (2026-11-24) Batallas solo de una cuenta (lo lanza inject.py --solo-battles).
     instalarArchivoMotor(deps.fastTransfer.rutaMotor(), 'solo_battles_one.py', ['scripts', 'god_pack', 'solo_battles_one.py'],
         '', 'SOLO_BATTLES_V1', 'Solo battles button in the God Pack UI');
@@ -307,6 +309,28 @@ const soloSobres = (s) => String(s?.run_mode || 'godpack') === 'packs-only';
 const modoPanel = (motor) => (motor && ajustesPanel(motor).run_mode) || 'godpack';
 let modoAntes = null;
 const cuentaDelModo = (c, s) => soloSobres(s) ? c.e > 0 : c.e === 0;
+
+// Cartas con borde dorado (Ale 2026-12-15, GOLD_FRAMES_V1): inject.py anota en reports/gold_frames.jsonl las de cada
+// cuenta que abre (1 vez al dia); aca se suben las nuevas a Upstash (zenith:gold_frames) para Gold Cards.
+async function subirDoradas() {
+    const motor = deps?.fastTransfer.rutaMotor();
+    if (!motor || !deps.guardarDoradas) return;
+    const reportes = path.join(motor, 'reports');
+    const marca = path.join(reportes, 'gold_frames_synced.txt');
+    let ultimo = 0;
+    try { ultimo = Number(fs.readFileSync(marca, 'utf8')) || 0; } catch (e) { /* primera vez */ }
+    let nuevos = [];
+    try {
+        nuevos = fs.readFileSync(path.join(reportes, 'gold_frames.jsonl'), 'utf8').split('\n')
+            .map(l => { try { return JSON.parse(l); } catch (e) { return null; } })
+            .filter(x => x && Number(x.ts) > ultimo);
+    } catch (e) { return; }
+    if (!nuevos.length) return;
+    const ok = await deps.guardarDoradas(nuevos.map(x => ({ xml: x.xml, o: x.owner || '', c: x.cards || [], ts: x.ts })));
+    if (ok) fs.writeFileSync(marca, String(Math.max(...nuevos.map(x => Number(x.ts)))));
+    const con = nuevos.filter(x => x.cards?.length).length;
+    if (con) log(`gold borders: ${con} account(s) with gold cards uploaded`);
+}
 
 // God Packs de todos los hosts en el God Pack UI (Ale 2026-11-09). discord_notifier.py anota cada God Pack
 // de este motor en reports/gp_hits.jsonl; aca se suben los nuevos a Upstash (con el nombre del host) y se

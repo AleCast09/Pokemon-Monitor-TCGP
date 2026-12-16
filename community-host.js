@@ -323,6 +323,32 @@ async function subirGodPacks(lista) {
     await redis('INCR', `${CLAVE_GP_HITS}_v`);
     return true;
 }
+// Cartas con BORDE DORADO por cuenta (Ale 2026-12-15). Hash zenith:gold_frames, campo "<dueno>|<archivo xml>"
+// (dueno vacio = cuenta propia del host) -> {c: [card_id], ts, h: host}. Solo se guardan las cuentas que tienen
+// alguna; una cuenta revisada sin doradas se borra. Lo llenan el GP farm (inject.py) y el boton Scan.
+const CLAVE_DORADAS = 'zenith:gold_frames';
+async function guardarDoradas(lista) {
+    if (!configurado() || !lista?.length) return false;
+    const poner = [], quitar = [];
+    for (const x of lista) {
+        const campo = `${x.o || ''}|${String(x.xml || '').toLowerCase()}`;
+        if (!x.xml) continue;
+        if (x.c?.length) poner.push(campo, JSON.stringify({ c: x.c, ts: x.ts || Date.now(), h: YO }));
+        else quitar.push(campo);
+    }
+    if (poner.length) await redis('HSET', CLAVE_DORADAS, ...poner);
+    if (quitar.length) await redis('HDEL', CLAVE_DORADAS, ...quitar);
+    return true;
+}
+// {campo: {c, ts, h}} de toda la comunidad (lectura guardada 5 min, como las demas).
+async function doradasTodas() {
+    if (!configurado()) return {};
+    const plano = await redis('HGETALL', CLAVE_DORADAS) || [];
+    const out = {};
+    for (let i = 0; i + 1 < plano.length; i += 2) { try { out[plano[i]] = JSON.parse(plano[i + 1]); } catch (e) { /* nada */ } }
+    return out;
+}
+
 async function versionesGodPacks() {
     if (!configurado()) return null;
     const [nuevos, viejos] = await redis('MGET', `${CLAVE_GP_HITS}_v`, 'zenith:gp_hits_old_v') || [];
@@ -436,4 +462,4 @@ async function farmTerminar(id) {
 module.exports = { iniciar, esActivo, nombre: () => YO, panelGuardado, guardarPanel, anotarPanel, panelesDeOtros, olvidarPanel,
     farmAnotar, farmTrabajos, farmHechas, farmDueno, farmTerminar,
     tomarTurnoYa, cederTurnoA, controlGuardado, guardarControl, refrescarControl, marcarReroll, hostsReroll, parteReroll, anotarMiembros, primeraVez, marcarBaneada, baneadas, baneadasConFecha, guardarWebhookGp, webhookGp, ultimaRelease, estaAlDia,
-    subirGodPacks, godPacksComunidad, versionesGodPacks, marcaAllGp, hostsConocidos, bloqueados, bloquear, desbloquear };
+    subirGodPacks, godPacksComunidad, versionesGodPacks, guardarDoradas, doradasTodas, marcaAllGp, hostsConocidos, bloqueados, bloquear, desbloquear };

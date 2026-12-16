@@ -1362,7 +1362,9 @@ async function manejarBulk(interaction) {
         bulkPendientes.delete(clave);
         if (!p?.cuentasGold?.length) { await interaction.update({ content: '⏱️ This expired — start again.', components: [] }); return true; }
         await interaction.update({ content: '▶️ Looking for the gold card…', components: [] });
-        const candidatas = candidatasOro(p.userId, p.cartaId, p.cuentasGold).slice(0, ORO_MAX_CUENTAS);
+        // Primero las que ya se sabe que la tienen dorada (GP farm / Scan), despues las demas con la carta.
+        const conocidas = (await doradasDelMiembro(p.userId, miembro, rutaJson).catch(() => [])).filter(x => x.cards.includes(p.cartaId)).map(x => x.fileName);
+        const candidatas = [...conocidas, ...candidatasOro(p.userId, p.cartaId, p.cuentasGold).filter(f => !conocidas.includes(f))].slice(0, ORO_MAX_CUENTAS);
         await ejecutarBulk(interaction, { fileName: candidatas[0], candidatas, oro: true, cartas: [p.cartaId], friendId: interaction.values[0], miembro, rutaMaster });
         return true;
     }
@@ -1410,6 +1412,60 @@ async function manejarBulk(interaction) {
             }
             ejecutarBulk(destino, { fileName: x.fileName, cartas: Array(x.n).fill(p.cartaId), friendId, miembro, rutaMaster });
         }
+        return true;
+    }
+
+    // ✨ Lista de cartas con BORDE DORADO del miembro (Ale 2026-12-15): botones en el paso de grupos de Gold Cards.
+    // Salen de Upstash zenith:gold_frames (las anota el GP farm al entrar a cada cuenta, y el boton Scan).
+    if (interaction.isButton() && id === 'fast_goldlist') {
+        await interaction.deferReply({ ephemeral: true });
+        await interaction.editReply(await vistaDoradas(interaction.user.id, miembro, rutaJson, rutaMaster));
+        return true;
+    }
+
+    if (interaction.isStringSelectMenu() && id === 'fast_goldlist_sel') {
+        const cartaId = interaction.values[0];
+        const mapa = (await deps.obtenerMapaEmojisGuild(interaction.guild).catch(() => ({}))) || {};
+        const conocidas = (await doradasDelMiembro(interaction.user.id, miembro, rutaJson)).filter(x => x.cards.includes(cartaId)).map(x => x.fileName);
+        if (!conocidas.length) { await interaction.update({ content: '⏱️ This list changed — open it again.', embeds: [], components: [] }); return true; }
+        const destinos = (await deps.destinosTrade(interaction)) || [];
+        if (!destinos.length) {
+            await interaction.update({ content: interaction._sinDestinosMsg || `${emo(mapa, 'bad', '❌')} No destination found (register your Main first).`, embeds: [], components: [] });
+            return true;
+        }
+        const clave = `${interaction.user.id}:${Date.now().toString(36)}`;
+        bulkPendientes.set(clave, { userId: interaction.user.id, cartaId, conocidas, cartas: [], ts: Date.now() });
+        const menu = new StringSelectMenuBuilder().setCustomId(`fast_goldlist_dest::${clave}`).setPlaceholder('Trade it to…')
+            .addOptions(destinos.slice(0, 25).map(d => ({ label: `${d.label || d.id}`.slice(0, 100), description: String(d.id).slice(0, 100), value: String(d.id) })));
+        await interaction.update({ content: [`✨ **${deps.infoCartaBulk(cartaId, rutaMaster).nombre}** with the gold border — from **${conocidas[0]}**${conocidas.length > 1 ? ` (+${conocidas.length - 1} more)` : ''}, in 1 trade.`, '', 'Who receives it?'].join('\n'),
+            embeds: [], components: [new ActionRowBuilder().addComponents(menu),
+            new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('fast_goldlist').setLabel('⬅️ Back').setStyle(ButtonStyle.Secondary))] });
+        return true;
+    }
+
+    if (interaction.isStringSelectMenu() && id.startsWith('fast_goldlist_dest::')) {
+        const clave = id.split('::')[1];
+        const p = bulkPendientes.get(clave);
+        bulkPendientes.delete(clave);
+        if (!p?.conocidas?.length) { await interaction.update({ content: '⏱️ This expired — start again.', components: [] }); return true; }
+        await interaction.update({ content: '▶️ Starting the gold trade…', components: [] });
+        const candidatas = p.conocidas.slice(0, ORO_MAX_CUENTAS);
+        await ejecutarBulk(interaction, { fileName: candidatas[0], candidatas, oro: true, cartas: [p.cartaId], friendId: interaction.values[0], miembro, rutaMaster });
+        return true;
+    }
+
+    // 🔍 Scan: entra a hasta ORO_SCAN_MAX cuentas del miembro (las que no se revisaron hace poco) y anota sus doradas.
+    if (interaction.isButton() && id === 'fast_goldscan') {
+        await interaction.deferReply({ ephemeral: true });
+        await escanearDoradas(interaction, miembro, rutaJson, rutaMaster);
+        return true;
+    }
+
+    if (interaction.isButton() && id.startsWith('fast_goldscan_stop::')) {
+        const e = escaneosStop.get(id.split('::')[1]);
+        if (e && e.dueno !== String(interaction.user.id)) { await interaction.reply({ content: '❌ Only who started the scan can stop it.', ephemeral: true }); return true; }
+        if (e) try { fs.writeFileSync(e.stopFile, '1'); } catch (er) { /* nada */ }
+        await interaction.deferUpdate().catch(() => {});
         return true;
     }
 
@@ -1472,6 +1528,132 @@ function candidatasOro(userId, cartaId, cuentas) {
         .filter(f => !(ahora - (ORO_SIN.get(`${userId}|${f}|${cartaId}`) || 0) < 6 * 3600e3));
     return conocida && nombres.includes(conocida) ? [conocida, ...nombres.filter(f => f !== conocida)] : nombres;
 }
+
+// Cuentas del miembro con cartas doradas: [{ fileName, cards }] (Upstash zenith:gold_frames, campo "<dueno>|<xml>";
+// dueno vacio = cuenta propia de un host, vale si el archivo es de este miembro).
+async function doradasDelMiembro(userId, miembro, rutaJson) {
+    if (!deps.doradasTodas) return [];
+    if (miembro) await deps.precargarMiembro?.(miembro).catch(() => {});
+    const mias = new Map(cuentasPara(miembro, rutaJson).map(c => [String(c.fileNameXml).toLowerCase(), c.fileNameXml]));
+    const todas = (await deps.doradasTodas().catch(() => ({}))) || {};
+    const porCuenta = new Map();
+    for (const [campo, v] of Object.entries(todas)) {
+        const i = campo.indexOf('|');
+        const dueno = campo.slice(0, i), xml = campo.slice(i + 1);
+        if (dueno && dueno !== String(userId)) continue;
+        const fileName = mias.get(xml);
+        if (!fileName || !v?.c?.length) continue;
+        porCuenta.set(fileName, [...new Set([...(porCuenta.get(fileName) || []), ...v.c])]);
+    }
+    return [...porCuenta].map(([fileName, cards]) => ({ fileName, cards }));
+}
+
+async function vistaDoradas(userId, miembro, rutaJson, rutaMaster, nota = '') {
+    const cuentas = await doradasDelMiembro(userId, miembro, rutaJson);
+    const porCarta = new Map();
+    for (const c of cuentas) for (const id of c.cards) porCarta.set(id, [...(porCarta.get(id) || []), c.fileName]);
+    const filaBotones = new ActionRowBuilder().addComponents(
+        new ButtonBuilder().setCustomId('fast_goldscan').setLabel(`🔍 Scan ${ORO_SCAN_MAX} accounts`).setStyle(ButtonStyle.Secondary));
+    if (!porCarta.size) {
+        return { content: [nota, '✨ **Gold border cards** — none found yet in your accounts.',
+            '-# The GP farm notes them as it opens your accounts, or press 🔍 **Scan** to check some now.'].filter(Boolean).join('\n'), embeds: [], components: [filaBotones] };
+    }
+    const lista = [...porCarta].map(([id, cs]) => ({ id, cs, info: deps.infoCartaBulk(id, rutaMaster) }))
+        .sort((a, b) => String(a.info.nombre).localeCompare(String(b.info.nombre)));
+    const menu = new StringSelectMenuBuilder().setCustomId('fast_goldlist_sel').setPlaceholder('Pick a gold card to trade')
+        .addOptions(lista.slice(0, 25).map(x => ({ label: String(x.info.nombre || x.id).slice(0, 100), description: `${x.id} · in ${x.cs.length} account(s)`.slice(0, 100), value: x.id })));
+    const lineas = lista.slice(0, 40).map(x => `✨ **${x.info.nombre || x.id}** — ${x.cs.slice(0, 3).join(', ')}${x.cs.length > 3 ? ` +${x.cs.length - 3}` : ''}`);
+    return { content: [nota, `✨ **Gold border cards** — **${lista.length}** card(s) in **${cuentas.length}** account(s):`, ...lineas,
+        lista.length > 25 ? '-# The menu shows the first 25.' : ''].filter(Boolean).join('\n').slice(0, 1990), embeds: [],
+        components: [new ActionRowBuilder().addComponents(menu), filaBotones] };
+}
+
+// 🔍 Scan de doradas: una a la vez en todo el host; corta si Nintendo da 429.
+const ORO_SCAN_MAX = 50;
+const ORO_SCAN_DIAS = 7;
+const RUTA_ESCANEADAS = path.join(__dirname, 'data', 'gold_scanned.json');
+let escaneoEnCurso = null;
+async function escanearDoradas(interaction, miembro, rutaJson, rutaMaster) {
+    const uid = String(interaction.user.id);
+    if (escaneoEnCurso) {
+        await interaction.editReply({ content: `⏳ A gold scan is already running${escaneoEnCurso === uid ? ' (yours)' : ''} — try again when it finishes.` });
+        return;
+    }
+    if (miembro) await deps.precargarMiembro?.(miembro).catch(() => {});
+    let vistas = {};
+    try { vistas = JSON.parse(fs.readFileSync(RUTA_ESCANEADAS, 'utf8')); } catch (e) { /* primera vez */ }
+    const ahora = Date.now();
+    const todas = cuentasPara(miembro, rutaJson).map(c => c.fileNameXml).filter(Boolean);
+    const pendientes = todas.filter(f => ahora - (vistas[`${uid}|${String(f).toLowerCase()}`] || 0) > ORO_SCAN_DIAS * 864e5);
+    const tanda = pendientes.slice(0, ORO_SCAN_MAX);
+    if (!tanda.length) {
+        await interaction.editReply(await vistaDoradas(uid, miembro, rutaJson, rutaMaster, `✅ All your ${todas.length} account(s) were checked in the last ${ORO_SCAN_DIAS} days.`));
+        return;
+    }
+    escaneoEnCurso = uid;
+    const runId = `gs_${interaction.id}`;
+    const stopFile = path.join(os.tmpdir(), `gold_scan_stop_${runId}`);
+    const dir = path.join(os.tmpdir(), `gs_${runId}`);
+    let limpiar = () => {};
+    let revisadas = 0, conOro = 0, corte = '';
+    const pintar = (fin = '') => interaction.editReply({ content: [`🔍 **Gold scan** — ${revisadas}/${tanda.length} account(s) checked · ✨ ${conOro} with gold cards`,
+        `-# ${pendientes.length - tanda.length > 0 ? `${pendientes.length - tanda.length} more left for the next scan. ` : ''}Only reads the accounts: nothing is sent.`, fin].filter(Boolean).join('\n'),
+        components: fin ? [] : [new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId(`fast_goldscan_stop::${runId}`).setLabel('✖️ Stop').setStyle(ButtonStyle.Danger))] }).catch(() => {});
+    escaneosStop.set(runId, { stopFile, dueno: uid });
+    try {
+        await pintar();
+        const xmls = await prepararXmls(miembro, tanda, runId);
+        limpiar = xmls.limpiar;
+        if (xmls.error) { await pintar(`❌ ${xmls.error}`); return; }
+        fs.mkdirSync(dir, { recursive: true });
+        const lista = path.join(dir, 'lista.txt');
+        fs.writeFileSync(lista, tanda.map(f => [f, rutaXmlDe(xmls.mapa, f)]).filter(([, r]) => r).map(([f, r]) => `${f}\t${r}`).join('\n'));
+        if (!(await puertoAbierto(PUERTO_TUNEL)) && !(await asegurarTunel())) { await pintar('❌ Could not start the tunnel (port 9090)'); return; }
+        const args = ['--engine-dir', rutaMotor(), '--list', lista, '--stop-file', stopFile];
+        if (process.env.FAST_TRANSFER_PROXY_FILE) args.push('--proxy-file', process.env.FAST_TRANSFER_PROXY_FILE);
+        if (proxiesDelHost()) args.push('--backup-proxy-file', proxiesDelHost());
+        let ultimaPintura = 0;
+        await new Promise(resolve => {
+            const hijo = spawn(pythonMotor(), ['-X', 'utf8', path.join(__dirname, 'scripts', 'gold_scan.py'), ...args],
+                { cwd: rutaMotor(), windowsHide: true, env: { ...process.env, UTLS_PROXY: '1', PYTHONIOENCODING: 'utf-8' } });
+            let resto = '';
+            hijo.stdout.on('data', buf => {
+                resto += buf.toString('utf8');
+                const partes = resto.split(/\r?\n/);
+                resto = partes.pop();
+                for (const linea of partes) {
+                    if (linea.startsWith('@@GS_END ')) { try { corte = JSON.parse(linea.slice(9)).cut || ''; } catch (e) { /* nada */ } continue; }
+                    if (!linea.startsWith('@@GS ')) continue;
+                    let ev; try { ev = JSON.parse(linea.slice(5)); } catch (e) { continue; }
+                    if (ev.error) continue;
+                    revisadas++;
+                    if (ev.cards?.length) conOro++;
+                    vistas[`${uid}|${String(ev.xml).toLowerCase()}`] = Date.now();
+                    deps.guardarDoradas?.([{ xml: ev.xml, o: miembro ? uid : '', c: ev.cards || [] }]).catch(() => {});
+                    if (Date.now() - ultimaPintura > 4000) { ultimaPintura = Date.now(); pintar(); }
+                }
+            });
+            hijo.stderr.on('data', () => {});
+            hijo.on('close', resolve);
+            hijo.on('error', resolve);
+        });
+        try { fs.mkdirSync(path.dirname(RUTA_ESCANEADAS), { recursive: true }); fs.writeFileSync(RUTA_ESCANEADAS, JSON.stringify(vistas)); } catch (e) { /* nada */ }
+        const nota = corte === '429' ? '⚠️ Stopped: Nintendo is limiting logins right now (429). Try again in a few hours.'
+            : corte === 'stopped' ? `✖️ Stopped — ${revisadas} account(s) checked.` : `✅ Scan done — ${revisadas} account(s) checked, ${conOro} with gold cards.`;
+        await new Promise(r => setTimeout(r, 1500));   // deja terminar los guardados en Upstash
+        await interaction.editReply(await vistaDoradas(uid, miembro, rutaJson, rutaMaster, nota)).catch(() => {});
+    } catch (e) {
+        console.error('DEBUG: gold scan error:', e?.message || e);
+        await pintar('❌ Something went wrong');
+    } finally {
+        escaneoEnCurso = null;
+        escaneosStop.delete(runId);
+        limpiar();
+        try { fs.rmSync(dir, { recursive: true, force: true }); } catch (e) { /* nada */ }
+        try { fs.unlinkSync(stopFile); } catch (e) { /* nada */ }
+    }
+}
+const escaneosStop = new Map();
 
 // Plan de Gold trade para n copias: [{ fileName, n }]. Una sola cuenta si alguna tiene todas (la que mas
 // tiene); si no, se juntan de las que mas tienen hasta completar (o todas las que haya, si no alcanza).
