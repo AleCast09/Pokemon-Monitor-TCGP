@@ -159,6 +159,78 @@ def limpiar_amigos_si_hace_falta(sess, pid_main):
 # mandaba la carta sin expansion_id (CardInstance campo 3).
 EXPANSIONES = {}
 SETS_DE_CARTA = {}   # {card_id: [set, ...]} de la base del motor (si la cuenta no dice la expansion)
+# (Ale 2026-12-15) Marcos de carta (borde dorado): {card_id: [frame_id, ...]}. El juego los manda en el campo 20
+# de player_resources ({1: card_id, 2: "GOLD_FRAME_100010", 3: amount}), que nuestro pb2 no conoce.
+MARCOS = {}
+
+
+def _campos_pb(datos):
+    """Lee un mensaje protobuf crudo: [(campo, valor)] (bytes para length-delimited, int para varint)."""
+    i, out = 0, []
+
+    def varint():
+        nonlocal i
+        v, sh = 0, 0
+        while True:
+            b = datos[i]; i += 1
+            v |= (b & 0x7F) << sh; sh += 7
+            if b < 0x80:
+                return v
+    while i < len(datos):
+        tag = varint()
+        campo, tipo = tag >> 3, tag & 7
+        if tipo == 0:
+            out.append((campo, varint()))
+        elif tipo == 2:
+            n = varint(); out.append((campo, datos[i:i + n])); i += n
+        elif tipo == 1:
+            i += 8
+        elif tipo == 5:
+            i += 4
+        else:
+            break
+    return out
+
+
+def anotar_marcos(player_resources):
+    try:
+        for campo, val in _campos_pb(player_resources.SerializeToString()):
+            if campo != 20 or not isinstance(val, (bytes, bytearray)):
+                continue
+            f = dict(_campos_pb(val))
+            cid, marco = f.get(1, b"").decode("utf-8", "ignore"), f.get(2, b"").decode("utf-8", "ignore")
+            if cid and marco:
+                MARCOS.setdefault(cid, []).append(marco)
+    except Exception as e:
+        print(f"  [Gold] could not read card frames: {e}", flush=True)
+
+
+def marco_dorado(card_id):
+    marcos = MARCOS.get(card_id) or []
+    return next((m for m in marcos if m.startswith("GOLD_FRAME")), None) or next((m for m in marcos if "GOLD" in m.upper()), None)
+
+
+def poner_marco(sess, frame_id):
+    """Agrega card_frame (campo 5 de CardInstance: {1: card_id, 2: frame_id}) a la oferta del trade.
+    Probado 2026-12-15: el Bidoof de Ale_Cast_177_3 llego con borde dorado a la Main de Ale."""
+    def campo(n, b):
+        largo, v = b"", len(b)
+        while True:
+            largo += bytes([(v & 0x7F) | (0x80 if v > 0x7F else 0)]); v >>= 7
+            if not v:
+                break
+        return bytes([(n << 3) | 2]) + largo + b
+    original = sess._call
+
+    def call_con_marco(metodo, req, resp_class):
+        if metodo.endswith("Trade/SubmitProposalV2"):
+            cid = req.trade_submission.card_id.encode()
+            datos = req.trade_submission.SerializeToString() + campo(5, campo(1, cid) + campo(2, frame_id.encode()))
+            req.trade_submission.Clear()
+            req.trade_submission.MergeFromString(datos)
+            print(f"  [Gold] offering {cid.decode()} with frame {frame_id}", flush=True)
+        return original(metodo, req, resp_class)
+    sess._call = call_con_marco
 
 
 RUTA_UUID_MAINS = os.path.join("reports", "main_player_ids.json")   # cwd = carpeta del motor
@@ -226,6 +298,7 @@ def idiomas_de_cartas(sess):
                 ps.PlayerResourcesSyncV1.Types.Request(cursor=cursor),
                 ps.PlayerResourcesSyncV1.Types.Response,
             )
+            anotar_marcos(resp.player_resources)
             for st in resp.player_resources.card_stocks:
                 tags = sorted(((int(t.lang), max(1, int(t.amount))) for t in st.language_tags), key=lambda x: -x[1])
                 if tags:
@@ -337,6 +410,7 @@ def main():
     p.add_argument("--proxy-file", default="")
     p.add_argument("--backup-proxy-file", default="", help="proxies del host: respaldo si el juego bloquea la IP al entrar")
     p.add_argument("--stop-file", default="")
+    p.add_argument("--gold-frame", action="store_true", help="mandar la carta con su borde dorado (si la cuenta lo tiene)")
     a = p.parse_args()
     ESTADO["stop_file"] = a.stop_file
 
@@ -440,6 +514,15 @@ def main():
             return 1
     emitir("login", "ok", getattr(sess, "nickname", "") or "")
     usar_idioma_de_la_cuenta(at, sess)
+    if a.gold_frame:
+        marco = marco_dorado(cartas[0])
+        if not marco:
+            # Antes de la amistad: no hay nada que deshacer. El bot prueba con la siguiente cuenta.
+            emitir("gold", "none", "This account doesn't have the gold version of this card")
+            print_real("@@FT_RESULT " + json.dumps({"success": False, "no_gold": True}), flush=True)
+            return 3
+        emitir("gold", "ok", marco)
+        poner_marco(sess, marco)
 
     pid = None
     try:

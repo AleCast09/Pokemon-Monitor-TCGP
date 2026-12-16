@@ -1316,16 +1316,54 @@ async function manejarBulk(interaction) {
             return true;
         }
         const clave = `${interaction.user.id}:${Date.now().toString(36)}`;
-        bulkPendientes.set(clave, { userId: interaction.user.id, cartaId, planGold: plan, cartas: [], ts: Date.now() });
+        bulkPendientes.set(clave, { userId: interaction.user.id, cartaId, planGold: plan, cuentasGold: cuentas, cartas: [], ts: Date.now() });
         const ficha = emo(mapa, 'Ficha_de_intercambio_TCGP', '📦');
         const n = plan.reduce((t, x) => t + x.n, 0);
         const menu = new StringSelectMenuBuilder().setCustomId(`fast_gold_dest::${clave}`).setPlaceholder('Trade them to…')
             .addOptions(destinos.slice(0, 25).map(d => ({ label: `${d.label || d.id}`.slice(0, 100), description: String(d.id).slice(0, 100), value: String(d.id) })));
         await interaction.editReply({ content: [`${ficha} **Gold trade** — **${n}** ${n === 1 ? 'copy' : 'copies'} of **${deps.infoCartaBulk(cartaId, rutaMaster).nombre}**`
             + (plan.length > 1 ? ` (adding up ${plan.length} accounts):` : ':'),
-            ...plan.map(x => `${emo(mapa, 'nice', '✅')} **${x.fileName}** — x${x.n}`), '', 'Who receives them?'].join('\n'),
+            ...plan.map(x => `${emo(mapa, 'nice', '✅')} **${x.fileName}** — x${x.n}`), '', 'Who receives them?',
+            '-# Or ✨ **Send it gold**: if one of your accounts already has this card with the gold border, it goes in 1 trade.'].join('\n'),
+            components: [new ActionRowBuilder().addComponents(menu),
+            new ActionRowBuilder().addComponents(
+                new ButtonBuilder().setCustomId(`fast_goldf::${clave}`).setLabel('✨ Send it gold (1 trade)').setStyle(ButtonStyle.Primary),
+                new ButtonBuilder().setCustomId('sub_volver').setLabel('⬅️ Back').setStyle(ButtonStyle.Secondary))] });
+        return true;
+    }
+
+    // ✨ Dorada de golpe (Ale 2026-12-15): si alguna cuenta ya tiene la carta con BORDE DORADO, se manda esa en 1 trade
+    // (con su marco). No se sabe de antemano cual la tiene: se prueba cuenta por cuenta (el motor mira al entrar y, si
+    // no la tiene, corta antes de mandar la solicitud de amistad).
+    if (interaction.isButton() && id.startsWith('fast_goldf::')) {
+        const clave = id.split('::')[1];
+        const p = bulkPendientes.get(clave);
+        if (!p?.cuentasGold?.length) { await interaction.update({ content: '⏱️ This expired — start again.', components: [] }); return true; }
+        const mapa = (await deps.obtenerMapaEmojisGuild(interaction.guild).catch(() => ({}))) || {};
+        const destinos = (await deps.destinosTrade(interaction)) || [];
+        if (!destinos.length) {
+            await interaction.update({ content: interaction._sinDestinosMsg || `${emo(mapa, 'bad', '❌')} No destination found (register your Main first).`, components: [] });
+            return true;
+        }
+        const candidatas = candidatasOro(p.userId, p.cartaId, p.cuentasGold);
+        const menu = new StringSelectMenuBuilder().setCustomId(`fast_goldf_dest::${clave}`).setPlaceholder('Trade it to…')
+            .addOptions(destinos.slice(0, 25).map(d => ({ label: `${d.label || d.id}`.slice(0, 100), description: String(d.id).slice(0, 100), value: String(d.id) })));
+        await interaction.update({ content: [`✨ **Gold card** — **${deps.infoCartaBulk(p.cartaId, rutaMaster).nombre}** with the gold border, in 1 trade.`,
+            `I'll check up to **${Math.min(candidatas.length, ORO_MAX_CUENTAS)}** of your accounts that have this card until one has it gold (nothing is sent from the ones that don't).`,
+            '', 'Who receives it?'].join('\n'),
             components: [new ActionRowBuilder().addComponents(menu),
             new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('sub_volver').setLabel('⬅️ Back').setStyle(ButtonStyle.Secondary))] });
+        return true;
+    }
+
+    if (interaction.isStringSelectMenu() && id.startsWith('fast_goldf_dest::')) {
+        const clave = id.split('::')[1];
+        const p = bulkPendientes.get(clave);
+        bulkPendientes.delete(clave);
+        if (!p?.cuentasGold?.length) { await interaction.update({ content: '⏱️ This expired — start again.', components: [] }); return true; }
+        await interaction.update({ content: '▶️ Looking for the gold card…', components: [] });
+        const candidatas = candidatasOro(p.userId, p.cartaId, p.cuentasGold).slice(0, ORO_MAX_CUENTAS);
+        await ejecutarBulk(interaction, { fileName: candidatas[0], candidatas, oro: true, cartas: [p.cartaId], friendId: interaction.values[0], miembro, rutaMaster });
         return true;
     }
 
@@ -1422,6 +1460,19 @@ async function manejarBulk(interaction) {
     return false;
 }
 
+// ✨ Dorada de golpe: cuentas a revisar. Primero la que ya se sabe que la tiene dorada; se saltan las que se revisaron
+// hace poco y no la tenian (6 h). Solo en memoria del host.
+const ORO_MAX_CUENTAS = 10;
+const ORO_SIN = new Map();   // `${userId}|${fileName}|${cartaId}` -> ts (no la tiene dorada)
+const ORO_CON = new Map();   // `${userId}|${cartaId}` -> fileName (la tenia dorada)
+function candidatasOro(userId, cartaId, cuentas) {
+    const ahora = Date.now();
+    const conocida = ORO_CON.get(`${userId}|${cartaId}`);
+    const nombres = [...(cuentas || [])].sort((a, b) => b.cantidad - a.cantidad).map(c => c.fileName)
+        .filter(f => !(ahora - (ORO_SIN.get(`${userId}|${f}|${cartaId}`) || 0) < 6 * 3600e3));
+    return conocida && nombres.includes(conocida) ? [conocida, ...nombres.filter(f => f !== conocida)] : nombres;
+}
+
 // Plan de Gold trade para n copias: [{ fileName, n }]. Una sola cuenta si alguna tiene todas (la que mas
 // tiene); si no, se juntan de las que mas tienen hasta completar (o todas las que haya, si no alcanza).
 function planGold(cuentas, n) {
@@ -1438,7 +1489,7 @@ function planGold(cuentas, n) {
     return plan;
 }
 
-async function ejecutarBulk(interaction, { fileName, cartas, friendId, miembro, rutaMaster }) {
+async function ejecutarBulk(interaction, { fileName, cartas, friendId, miembro, rutaMaster, oro = false, candidatas = null }) {
     const runId = `${interaction.id}`;
     const mapa = (await deps.obtenerMapaEmojisGuild(interaction.guild).catch(() => ({}))) || {};
     const stopFile = path.join(os.tmpdir(), `fast_transfer_stop_${runId}`);
@@ -1463,7 +1514,7 @@ async function ejecutarBulk(interaction, { fileName, cartas, friendId, miembro, 
             ? [`${final ? icono(hechas ? 'ok' : 'error', mapa) : enCurso} **${nombre(cartas[0])}** — **${hechas}/${cartas.length}**${fallas.length && fallas[fallas.length - 1].msg ? ` — ${fallas[fallas.length - 1].msg}` : ''}`]
             : estados.map(e => `${e.icono} **${nombre(e.carta)}**${e.msg ? ` — ${e.msg}` : ''}`);
         const ok = estados.filter(e => e.icono === icono('ok', mapa)).length;
-        const embed = new EmbedBuilder().setTitle(`Bulk trade — ${fileName}`).setColor(final ? (ok ? 0x2ECC71 : 0xE74C3C) : 0xF0A93A)
+        const embed = new EmbedBuilder().setTitle(oro ? `✨ Gold card — ${fileName || '…'}` : `Bulk trade — ${fileName}`).setColor(final ? (ok ? 0x2ECC71 : 0xE74C3C) : 0xF0A93A)
             .setDescription([`${emo(mapa, 'Ficha_de_intercambio_TCGP', '📦')} **${cartas.length}** card(s)`, '', ...lineas, '', final || `${enCurso} ${paso}`].join('\n').slice(0, 4000));
         return interaction.editReply({ content: '', embeds: [embed], components: final ? [] : [filaCancel] }).catch(() => {});
     };
@@ -1472,18 +1523,37 @@ async function ejecutarBulk(interaction, { fileName, cartas, friendId, miembro, 
     const limpiezas = [];
     const turno = cola.then(async () => {
         if (corridas.get(runId).detenido) { final = `${icono('error', mapa)} Cancelled`; return; }
-        paso = miembro ? 'Getting the account from your Monitor Link…' : 'Logging in…';
+        // ✨ Dorada (oro): se prueban las candidatas una por una; la que no la tiene corta antes de la amistad.
+        const lista = oro ? (candidatas || []) : [fileName];
+        if (!lista.length) { final = `${icono('error', mapa)} None of your accounts with this card is left to check (the ones checked in the last 6 h didn't have it gold).`; return; }
+        let resultado = null;
+        for (let iOro = 0; iOro < lista.length; iOro++) {
+        if (corridas.get(runId)?.detenido) break;
+        fileName = lista[iOro];
+        indice = -1;
+        estados.forEach(e => { e.icono = reloj; e.msg = ''; });
+        paso = oro ? `Checking **${fileName}** for the gold card (${iOro + 1}/${lista.length})…`
+            : (miembro ? 'Getting the account from your Monitor Link…' : 'Logging in…');
         await pintar();
         const xmls = await prepararXmls(miembro, [fileName], runId);
         limpiezas.push(xmls.limpiar);
         const rutaXml = rutaXmlDe(xmls.mapa, fileName);
-        if (!rutaXml) { final = `${icono('error', mapa)} ${xmls.error || `${fileName} not found`}`; return; }
+        if (!rutaXml) {
+            if (oro && iOro < lista.length - 1) continue;
+            final = `${icono('error', mapa)} ${xmls.error || `${fileName} not found`}`; return;
+        }
         if (!(await puertoAbierto(PUERTO_TUNEL)) && !(await asegurarTunel())) { final = `${icono('error', mapa)} Could not start the tunnel (port 9090)`; return; }
         const args = ['--engine-dir', rutaMotor(), '--xml', rutaXml, '--card-ids', cartas.join(','), '--target', friendId, '--mode', 'trade', '--stop-file', stopFile];
+        if (oro) args.push('--gold-frame');
         if (process.env.FAST_TRANSFER_PROXY_FILE) args.push('--proxy-file', process.env.FAST_TRANSFER_PROXY_FILE);
         if (proxiesDelHost()) args.push('--backup-proxy-file', proxiesDelHost());   // solo si el juego bloquea la IP al entrar
         let edicion = Promise.resolve();
-        const { resultado } = await correrMotor(runId, args, ev => {
+        ({ resultado } = await correrMotor(runId, args, ev => {
+            if (oro && ev.step === 'gold') {
+                paso = ev.state === 'ok' ? `✨ **${fileName}** has it gold — sending the friend request…` : `No gold one in **${fileName}**…`;
+                edicion = edicion.then(pintar);
+                return;
+            }
             if (ev.step === 'card') {
                 if (ev.state === 'start') { indice++; if (estados[indice]) estados[indice].icono = enCurso; }
                 else if (estados[indice]) estados[indice].icono = icono(ev.state === 'ok' ? 'ok' : 'error', mapa);
@@ -1496,8 +1566,18 @@ async function ejecutarBulk(interaction, { fileName, cartas, friendId, miembro, 
                 paso = 'Sending the friend request…';
             }
             edicion = edicion.then(pintar);
-        });
+        }));
         await edicion;
+        const uid = interaction.user?.id;
+        if (oro && resultado?.no_gold) {
+            ORO_SIN.set(`${uid}|${fileName}|${cartas[0]}`, Date.now());
+            if (iOro === lista.length - 1) { final = `${icono('error', mapa)} None of the ${lista.length} account(s) checked has **${nombre(cartas[0])}** with the gold border. Use the normal Gold trade (copies) instead.`; return; }
+            continue;
+        }
+        if (oro) ORO_CON.set(`${uid}|${cartas[0]}`, fileName);
+        break;
+        }
+        if (!resultado && oro) { if (!final) final = `${icono('error', mapa)} Cancelled`; return; }
         for (const r of resultado?.results || []) {
             if (!r.ok) continue;
             await deps.registrarTransferenciaCarta(fileName, r.card, 'main', interaction.user.id, friendId).catch(() => {});
