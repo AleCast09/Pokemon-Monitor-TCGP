@@ -67,6 +67,8 @@ function iniciar(d) {
     // (2026-11-23) Aparte: dentro de agregarSobresExtra no corria cuando no faltaba ningun sobre (salia antes).
     corregirProductos(deps.fastTransfer.rutaMotor());
     ordenarCatalogo(deps.fastTransfer.rutaMotor());
+    actualizarVersionJuego(deps.fastTransfer.rutaMotor());
+    completarCartasMotor(deps.fastTransfer.rutaMotor());
     aplicarAjustesRecomendados(deps.fastTransfer.rutaMotor());
     borrarTemporalesViejas();
     setInterval(borrarTemporalesViejas, 60 * 60 * 1000);
@@ -682,13 +684,87 @@ const SOBRES_EXTRA = [
     // 2026-11-25 (Arcade: "secluded spring is missing"): codigo de engine/config/pack.json, probado abriendo 1 sobre.
     // (Deluxe Pack: ex, AN011 / PC_PS_2509000, responde ABORTED: no se agrega.)
     '{"name": "Secluded Springs", "expansion_id": "a4a", "sku_id": "A4a_1", "pack_id": "AN010_0010_00_000", "product_id": "PC_PS_2508000_01_01_01", "hg_cost": 12},',
+    // 2026-12-16 (Ale, datos de wr98: pack_catalog.py de la update): expansion nueva C2.
+    '{"name": "Legend of the Silver Ocean", "expansion_id": "c2", "sku_id": "C2_1", "pack_id": "CN002_0010_00_000", "product_id": "PC_PS_2612000_01_01_01", "hg_cost": 12, "power_id": "PACK_POWER_NORMAL", "default_packs": 2},',
 ];
 // (Arcade 2026-11-25: "Lugia is at the end after Dual Fusion instead of after Ho-Oh") Los sobres agregados despues
 // quedaban al final de la lista del God Pack UI y de /farm. Cada uno va detras del que le corresponde.
 const ORDEN_CATALOGO = [
     ['AN009_0020_00_000', 'AN009_0010_00_000'],   // Lugia despues de Ho-Oh
     ['AN010_0010_00_000', 'AN009_0020_00_000'],   // Secluded Springs despues de Lugia
+    ['CN002_0010_00_000', 'CN001_0020_00_000'],   // C2 despues de Dual Fusion: Pikachu (2026-12-16)
 ];
+// Version del juego en engine/core/session.py de cada host (2026-12-16, Ale: update con C2 "Legend of the Silver
+// Ocean"). Las lineas que cambio wr98 en su session.py (la usa en su motor): se reemplaza solo la PRIMERA linea
+// exactamente igual a la vieja (el archivo tiene una tabla con varias versiones y lineas repetidas). Si la
+// session.py del host es distinta, no se toca. Ademas la tabla _EXP_TO_SET suma CN001 -> C1 y CN002 -> C2. Deja .bak-c2.
+const BUILD_VIEJO = '6f48a250e380292087bb8583a71ad3da58a35ee9', BUILD_NUEVO = '0a74b85691d4bfc277a64256cfafa817c7652071';
+const LINEAS_VERSION = [
+    [`"x-takasho-build-version":                               "${BUILD_VIEJO}",`, `"x-takasho-build-version":                               "${BUILD_NUEVO}",`],
+    [`"x-takasho-user-agent":                                  "TakashoSdk/2.0.0 (Android OS 10 / API-29 (QQ3A.200805.001/d4d94b18f7); Xiaomi lavender; Application/1.8.1+${BUILD_VIEJO})",`,
+     `"x-takasho-user-agent":                                  "TakashoSdk/2.0.0 (Android OS 10 / API-29 (QQ3A.200805.001/d4d94b18f7); Xiaomi lavender; Application/1.8.1+${BUILD_NUEVO})",`],
+    ['"x-takasho-request-asset-aladdin-hash":                  "adfe0befe013193d",', '"x-takasho-request-asset-aladdin-hash":                  "",'],
+    ['"x-takasho-protocol-version":                            "v8.6.3",', '"x-takasho-protocol-version":                            "v8.7.0",'],
+    ['"x-takasho-app-version-hash-key":       "0279fdc4d1e0650843e9ea8d6370119d2ab1947d9505fed9e1cdab1be7ceae9c",',
+     '"x-takasho-app-version-hash-key":       "7e0422cd54631969581f3e5cd315f6140cfeb3282c4f3dc77a758cb983cf62a5",'],
+];
+const SETS_NUEVOS = { CN001: 'C1', CN002: 'C2' };
+function actualizarVersionJuego(motor) {
+    try {
+        const ruta = path.join(motor, 'engine', 'core', 'session.py');
+        const antes = fs.readFileSync(ruta, 'utf8');
+        const nl = antes.includes('\r\n') ? '\r\n' : '\n';
+        const lineas = antes.split(/\r?\n/);
+        let cambios = 0;
+        // Ya actualizada (la linea del build nuevo esta): no se repite, la tabla tiene copias de las lineas viejas.
+        const yaNueva = lineas.some(l => l.trim() === LINEAS_VERSION[0][1]);
+        for (const [vieja, nueva] of (yaNueva ? [] : LINEAS_VERSION)) {
+            const k = lineas.findIndex(l => l.trim() === vieja);
+            if (k < 0) continue;
+            lineas[k] = lineas[k].slice(0, lineas[k].indexOf(vieja)) + nueva;
+            cambios++;
+        }
+        const ini = lineas.findIndex(l => l.startsWith('_EXP_TO_SET'));
+        const fin = ini < 0 ? -1 : lineas.findIndex((l, n) => n > ini && l.trim() === '}');
+        if (fin > 0) {
+            const tabla = lineas.slice(ini, fin).join('\n');
+            const faltan = Object.entries(SETS_NUEVOS).filter(([k]) => !tabla.includes(`"${k}"`));
+            if (faltan.length) { lineas.splice(fin, 0, ...faltan.map(([k, v]) => `    "${k}": "${v}",`)); cambios++; }
+        }
+        if (!cambios) return;
+        fs.copyFileSync(ruta, `${ruta}.bak-c2`);
+        fs.writeFileSync(ruta, lineas.join(nl));
+        log(`session.py updated to the new game version (build ${BUILD_NUEVO.slice(0, 8)}, v8.7.0, C2 packs): ${cambios} change(s)`);
+    } catch (e) { /* sin session.py en este motor */ }
+}
+
+// Cartas que le faltan a statics/cards.json del motor (2026-12-16, C2): sin ellas los avisos de God Pack no saben
+// el nombre/rareza y los trades de cartas nuevas no saben el costo. Se agregan desde card-data/ (Leanny, nombres en
+// ingles) en el formato de lista de siempre. Si el archivo no es una lista (base de Lean) no se toca.
+const RAREZA_LEANNY = { 100: 'C', 200: 'U', 300: 'R', 400: 'RR', 500: 'AR', 600: 'SAR', 700: 'SR', 800: 'IM', 830: 'S', 860: 'SSR', 900: 'UR' };
+function completarCartasMotor(motor) {
+    try {
+        const ruta = path.join(motor, 'statics', 'cards.json');
+        const lista = JSON.parse(fs.readFileSync(ruta, 'utf8').replace(/^\uFEFF/, ''));
+        if (!Array.isArray(lista)) return;
+        const leer = (n) => JSON.parse(fs.readFileSync(path.join(__dirname, 'card-data', n), 'utf8').replace(/^\uFEFF/, ''));
+        const mapa = leer('cardmap.json'), master = leer('cardmaster.json'), nombres = leer('en_US.json');
+        const idDe = (img) => { const p = String(img || '').replace(/\.(webp|png)$/, '').replace(/^c/, '').split('_'); return p.length >= 4 ? p.slice(0, 4).join('_') : ''; };
+        const tiene = new Set(lista.map(c => idDe(c?.image)));
+        const nuevas = [];
+        for (const [id, m] of Object.entries(mapa)) {
+            const c = master[id];
+            if (tiene.has(id) || !c || !m?.ExpansionID || !RAREZA_LEANNY[c.Rarity]) continue;
+            nuevas.push({ set: m.ExpansionID, number: m.CollectionNumber || 0, rarity: RAREZA_LEANNY[c.Rarity],
+                name: nombres[c.Name] || c.Name || id, image: `${c.IllustrationID || `c${id}`}.webp`, packs: [] });
+        }
+        if (!nuevas.length) return;
+        if (!fs.existsSync(`${ruta}.bak-c2`)) fs.copyFileSync(ruta, `${ruta}.bak-c2`);
+        fs.writeFileSync(ruta, JSON.stringify(lista.concat(nuevas), null, 2));
+        log(`statics/cards.json: added ${nuevas.length} new card(s) (${[...new Set(nuevas.map(c => c.set))].join(', ')})`);
+    } catch (e) { /* sin statics/cards.json en este motor */ }
+}
+
 function ordenarCatalogo(motor) {
     try {
         const ruta = path.join(motor, 'scripts', 'flow', 'pack_catalog.py');

@@ -12299,6 +12299,416 @@
     "ExpansionID": "C1",
     "IllustrationID": "cPK_10_022950_00_KITERUGUMAex_RR"
   },
+  "PK_10_022960_00": {
+    "CollectionNumber": 39,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_022960_00_TOGEPY_C"
+  },
+  "PK_10_023000_00": {
+    "CollectionNumber": 5,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023000_00_MORPHON_R"
+  },
+  "PK_10_023060_00": {
+    "CollectionNumber": 12,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023060_00_FOKKO_C"
+  },
+  "PK_10_023090_00": {
+    "CollectionNumber": 1,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023090_00_NAZONOKUSA_C"
+  },
+  "PK_10_023100_00": {
+    "CollectionNumber": 2,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023100_00_KUSAIHANA_C"
+  },
+  "PK_10_023110_00": {
+    "CollectionNumber": 3,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023110_00_KIREIHANA_R"
+  },
+  "PK_10_023120_00": {
+    "CollectionNumber": 4,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023120_00_KONGPANG_C"
+  },
+  "PK_10_023130_00": {
+    "CollectionNumber": 6,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023130_00_TSUBOTSUBO_C"
+  },
+  "PK_10_023140_00": {
+    "CollectionNumber": 7,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023140_00_KOSOKUMUSHI_C"
+  },
+  "PK_10_023150_00": {
+    "CollectionNumber": 8,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023150_00_GUSOKUMUSHA_U"
+  },
+  "PK_10_023160_00": {
+    "CollectionNumber": 9,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023160_00_DADARIN_U"
+  },
+  "PK_10_023170_00": {
+    "CollectionNumber": 10,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023170_00_MERLARVA_C"
+  },
+  "PK_10_023180_00": {
+    "CollectionNumber": 11,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023180_00_ULGAMOTH_U"
+  },
+  "PK_10_023190_00": {
+    "CollectionNumber": 13,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023190_00_TAIRENAR_U"
+  },
+  "PK_10_023200_00": {
+    "CollectionNumber": 14,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023200_00_MEGAMAHOXYex_RR"
+  },
+  "PK_10_023210_00": {
+    "CollectionNumber": 15,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023210_00_YAKUDE_C"
+  },
+  "PK_10_023220_00": {
+    "CollectionNumber": 16,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023220_00_MARUYAKUDE_C"
+  },
+  "PK_10_023230_00": {
+    "CollectionNumber": 17,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023230_00_TATTU_C"
+  },
+  "PK_10_023240_00": {
+    "CollectionNumber": 18,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023240_00_SEADRA_U"
+  },
+  "PK_10_023250_00": {
+    "CollectionNumber": 19,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023250_00_KINGDRA_R"
+  },
+  "PK_10_023260_00": {
+    "CollectionNumber": 20,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023260_00_HITODEMAN_C"
+  },
+  "PK_10_023270_00": {
+    "CollectionNumber": 21,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023270_00_MEGASTARMIEex_RR"
+  },
+  "PK_10_023280_00": {
+    "CollectionNumber": 22,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023280_00_LAPLACE_U"
+  },
+  "PK_10_023290_00": {
+    "CollectionNumber": 23,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023290_00_HOERUKO_C"
+  },
+  "PK_10_023300_00": {
+    "CollectionNumber": 24,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023300_00_WHALOH_U"
+  },
+  "PK_10_023310_00": {
+    "CollectionNumber": 25,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023310_00_POCHAMAex_RR"
+  },
+  "PK_10_023320_00": {
+    "CollectionNumber": 26,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023320_00_YOWASHI_C"
+  },
+  "PK_10_023330_00": {
+    "CollectionNumber": 27,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023330_00_HIDOIDE_C"
+  },
+  "PK_10_023340_00": {
+    "CollectionNumber": 28,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023340_00_DOHIDOIDE_C"
+  },
+  "PK_10_023350_00": {
+    "CollectionNumber": 29,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023350_00_PIKACHU_C"
+  },
+  "PK_10_023360_00": {
+    "CollectionNumber": 30,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023360_00_ALOLARAICHU_R"
+  },
+  "PK_10_023370_00": {
+    "CollectionNumber": 31,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023370_00_CHONCHIE_C"
+  },
+  "PK_10_023380_00": {
+    "CollectionNumber": 32,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023380_00_LANTERN_U"
+  },
+  "PK_10_023390_00": {
+    "CollectionNumber": 33,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023390_00_ROTOM_U"
+  },
+  "PK_10_023400_00": {
+    "CollectionNumber": 34,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023400_00_SHIBISHIRASU_C"
+  },
+  "PK_10_023410_00": {
+    "CollectionNumber": 35,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023410_00_SHIBIBEEL_U"
+  },
+  "PK_10_023420_00": {
+    "CollectionNumber": 36,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023420_00_MEGASHIBIRUDONex_RR"
+  },
+  "PK_10_023430_00": {
+    "CollectionNumber": 37,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023430_00_MAGGYO_C"
+  },
+  "PK_10_023440_00": {
+    "CollectionNumber": 38,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023440_00_MORPEKO_C"
+  },
+  "PK_10_023450_00": {
+    "CollectionNumber": 40,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023450_00_TOGECHICK_C"
+  },
+  "PK_10_023460_00": {
+    "CollectionNumber": 41,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023460_00_TOGEKISS_R"
+  },
+  "PK_10_023470_00": {
+    "CollectionNumber": 42,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023470_00_NATY_C"
+  },
+  "PK_10_023480_00": {
+    "CollectionNumber": 43,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023480_00_NATIO_U"
+  },
+  "PK_10_023490_00": {
+    "CollectionNumber": 44,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023490_00_SYMBOLER_C"
+  },
+  "PK_10_023500_00": {
+    "CollectionNumber": 45,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023500_00_PURURILL_C"
+  },
+  "PK_10_023510_00": {
+    "CollectionNumber": 46,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023510_00_BURUNGEL_C"
+  },
+  "PK_10_023520_00": {
+    "CollectionNumber": 47,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023520_00_HOOPA_R"
+  },
+  "PK_10_023530_00": {
+    "CollectionNumber": 48,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023530_00_YABACHA_C"
+  },
+  "PK_10_023540_00": {
+    "CollectionNumber": 49,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023540_00_POTDEATH_U"
+  },
+  "PK_10_023550_00": {
+    "CollectionNumber": 50,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023550_00_WANRIKY_C"
+  },
+  "PK_10_023560_00": {
+    "CollectionNumber": 51,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023560_00_GORIKY_U"
+  },
+  "PK_10_023570_00": {
+    "CollectionNumber": 52,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023570_00_KAIRIKY_R"
+  },
+  "PK_10_023580_00": {
+    "CollectionNumber": 53,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023580_00_DOJOACH_C"
+  },
+  "PK_10_023590_00": {
+    "CollectionNumber": 54,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023590_00_NAMAZUN_U"
+  },
+  "PK_10_023600_00": {
+    "CollectionNumber": 55,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023600_00_YAJILON_C"
+  },
+  "PK_10_023610_00": {
+    "CollectionNumber": 56,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023610_00_NENDOLL_U"
+  },
+  "PK_10_023620_00": {
+    "CollectionNumber": 57,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023620_00_GLANTH_U"
+  },
+  "PK_10_023630_00": {
+    "CollectionNumber": 58,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023630_00_SUNABA_C"
+  },
+  "PK_10_023640_00": {
+    "CollectionNumber": 59,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023640_00_SIRODETHNA_C"
+  },
+  "PK_10_023650_00": {
+    "CollectionNumber": 60,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023650_00_KIBANHA_C"
+  },
+  "PK_10_023660_00": {
+    "CollectionNumber": 61,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023660_00_SAMEHADER_U"
+  },
+  "PK_10_023670_00": {
+    "CollectionNumber": 62,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023670_00_CHORONEKO_C"
+  },
+  "PK_10_023680_00": {
+    "CollectionNumber": 63,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023680_00_LEPARDAS_C"
+  },
+  "PK_10_023690_00": {
+    "CollectionNumber": 64,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023690_00_KOMATANA_C"
+  },
+  "PK_10_023700_00": {
+    "CollectionNumber": 65,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023700_00_KIRIKIZAN_U"
+  },
+  "PK_10_023710_00": {
+    "CollectionNumber": 66,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023710_00_DODOGEZAN_R"
+  },
+  "PK_10_023720_00": {
+    "CollectionNumber": 67,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023720_00_KUZUMO_C"
+  },
+  "PK_10_023730_00": {
+    "CollectionNumber": 68,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023730_00_DRAMIDORO_U"
+  },
+  "PK_10_023740_00": {
+    "CollectionNumber": 69,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023740_00_GALARNYARTH_C"
+  },
+  "PK_10_023750_00": {
+    "CollectionNumber": 70,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023750_00_GALARNYAIKINGex_RR"
+  },
+  "PK_10_023760_00": {
+    "CollectionNumber": 71,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023760_00_KUCHEAT_C"
+  },
+  "PK_10_023770_00": {
+    "CollectionNumber": 72,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023770_00_JIRACHI_R"
+  },
+  "PK_10_023780_00": {
+    "CollectionNumber": 73,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023780_00_DORAMESHIYA_C"
+  },
+  "PK_10_023790_00": {
+    "CollectionNumber": 74,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023790_00_DORONCH_U"
+  },
+  "PK_10_023800_00": {
+    "CollectionNumber": 75,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023800_00_DORAPULT_R"
+  },
+  "PK_10_023810_00": {
+    "CollectionNumber": 76,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023810_00_POPPO_C"
+  },
+  "PK_10_023820_00": {
+    "CollectionNumber": 77,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023820_00_PIGEON_C"
+  },
+  "PK_10_023830_00": {
+    "CollectionNumber": 78,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023830_00_PIGEOT_U"
+  },
+  "PK_10_023840_00": {
+    "CollectionNumber": 79,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023840_00_LUGIAex_RR"
+  },
+  "PK_10_023850_00": {
+    "CollectionNumber": 80,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023850_00_YAREYUUTAN_C"
+  },
+  "PK_10_023860_00": {
+    "CollectionNumber": 81,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023860_00_SHIRUSHREW_C"
+  },
+  "PK_10_023870_00": {
+    "CollectionNumber": 82,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_10_023870_00_TAGGINGRU_U"
+  },
   "PK_20_000010_00": {
     "CollectionNumber": 227,
     "ExpansionID": "A1",
@@ -16969,6 +17379,11 @@
     "ExpansionID": "B4",
     "IllustrationID": "cPK_20_019980_01_WHALOHex_SAR"
   },
+  "PK_20_019980_02": {
+    "CollectionNumber": 128,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_019980_02_WHALOHex_SSR"
+  },
   "PK_20_020020_00": {
     "CollectionNumber": 162,
     "ExpansionID": "B4",
@@ -17003,6 +17418,11 @@
     "CollectionNumber": 202,
     "ExpansionID": "B4",
     "IllustrationID": "cPK_20_020160_01_ROTOMex_IM"
+  },
+  "PK_20_020160_02": {
+    "CollectionNumber": 129,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_020160_02_ROTOMex_SSR"
   },
   "PK_20_020230_00": {
     "CollectionNumber": 165,
@@ -17288,6 +17708,11 @@
     "CollectionNumber": 171,
     "ExpansionID": "C1",
     "IllustrationID": "cPK_20_021820_01_ALOLANASSYex_SAR"
+  },
+  "PK_20_021820_02": {
+    "CollectionNumber": 127,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_021820_02_ALOLANASSYex_SSR"
   },
   "PK_20_021860_00": {
     "CollectionNumber": 134,
@@ -17614,10 +18039,195 @@
     "ExpansionID": "C1",
     "IllustrationID": "cPK_20_022950_02_KITERUGUMAex_SSR"
   },
+  "PK_20_023000_00": {
+    "CollectionNumber": 118,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023000_00_MORPHON_S"
+  },
+  "PK_20_023060_00": {
+    "CollectionNumber": 90,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023060_00_FOKKO_AR"
+  },
   "PK_20_023060_01": {
     "CollectionNumber": 17,
     "ExpansionID": "SP1",
     "IllustrationID": "cPK_20_023060_01_FOKKO_AR"
+  },
+  "PK_20_023110_00": {
+    "CollectionNumber": 89,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023110_00_KIREIHANA_AR"
+  },
+  "PK_20_023120_00": {
+    "CollectionNumber": 117,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023120_00_KONGPANG_S"
+  },
+  "PK_20_023140_00": {
+    "CollectionNumber": 119,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023140_00_KOSOKUMUSHI_S"
+  },
+  "PK_20_023150_00": {
+    "CollectionNumber": 120,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023150_00_GUSOKUMUSHA_S"
+  },
+  "PK_20_023190_00": {
+    "CollectionNumber": 91,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023190_00_TAIRENAR_AR"
+  },
+  "PK_20_023200_00": {
+    "CollectionNumber": 100,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023200_00_MEGAMAHOXYex_SR"
+  },
+  "PK_20_023200_01": {
+    "CollectionNumber": 109,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023200_01_MEGAMAHOXYex_SAR"
+  },
+  "PK_20_023250_00": {
+    "CollectionNumber": 121,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023250_00_KINGDRA_S"
+  },
+  "PK_20_023270_00": {
+    "CollectionNumber": 101,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023270_00_MEGASTARMIEex_SR"
+  },
+  "PK_20_023270_01": {
+    "CollectionNumber": 110,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023270_01_MEGASTARMIEex_SAR"
+  },
+  "PK_20_023290_00": {
+    "CollectionNumber": 122,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023290_00_HOERUKO_S"
+  },
+  "PK_20_023310_00": {
+    "CollectionNumber": 102,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023310_00_POCHAMAex_SR"
+  },
+  "PK_20_023310_01": {
+    "CollectionNumber": 111,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023310_01_POCHAMAex_SAR"
+  },
+  "PK_20_023310_02": {
+    "CollectionNumber": 131,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023310_02_POCHAMAex_UR"
+  },
+  "PK_20_023320_00": {
+    "CollectionNumber": 92,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023320_00_YOWASHI_AR"
+  },
+  "PK_20_023360_00": {
+    "CollectionNumber": 115,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023360_00_ALOLARAICHU_IM"
+  },
+  "PK_20_023400_00": {
+    "CollectionNumber": 123,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023400_00_SHIBISHIRASU_S"
+  },
+  "PK_20_023410_00": {
+    "CollectionNumber": 124,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023410_00_SHIBIBEEL_S"
+  },
+  "PK_20_023420_00": {
+    "CollectionNumber": 103,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023420_00_MEGASHIBIRUDONex_SR"
+  },
+  "PK_20_023420_01": {
+    "CollectionNumber": 112,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023420_01_MEGASHIBIRUDONex_SAR"
+  },
+  "PK_20_023420_02": {
+    "CollectionNumber": 130,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023420_02_MEGASHIBIRUDONex_SSR"
+  },
+  "PK_20_023440_00": {
+    "CollectionNumber": 125,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023440_00_MORPEKO_S"
+  },
+  "PK_20_023460_00": {
+    "CollectionNumber": 93,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023460_00_TOGEKISS_AR"
+  },
+  "PK_20_023490_00": {
+    "CollectionNumber": 126,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023490_00_SYMBOLER_S"
+  },
+  "PK_20_023540_00": {
+    "CollectionNumber": 94,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023540_00_POTDEATH_AR"
+  },
+  "PK_20_023570_00": {
+    "CollectionNumber": 95,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023570_00_KAIRIKY_AR"
+  },
+  "PK_20_023680_00": {
+    "CollectionNumber": 96,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023680_00_LEPARDAS_AR"
+  },
+  "PK_20_023750_00": {
+    "CollectionNumber": 104,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023750_00_GALARNYAIKINGex_SR"
+  },
+  "PK_20_023750_01": {
+    "CollectionNumber": 113,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023750_01_GALARNYAIKINGex_SAR"
+  },
+  "PK_20_023770_00": {
+    "CollectionNumber": 132,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023770_00_JIRACHI_UR"
+  },
+  "PK_20_023800_00": {
+    "CollectionNumber": 97,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023800_00_DORAPULT_AR"
+  },
+  "PK_20_023840_00": {
+    "CollectionNumber": 105,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023840_00_LUGIAex_SR"
+  },
+  "PK_20_023840_01": {
+    "CollectionNumber": 114,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023840_01_LUGIAex_SAR"
+  },
+  "PK_20_023840_02": {
+    "CollectionNumber": 116,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023840_02_LUGIAex_IM"
+  },
+  "PK_20_023860_00": {
+    "CollectionNumber": 98,
+    "ExpansionID": "C2",
+    "IllustrationID": "cPK_20_023860_00_SHIRUSHREW_AR"
   },
   "PK_20_023880_00": {
     "CollectionNumber": 4,
@@ -18329,6 +18939,21 @@
     "ExpansionID": "PROMO-B",
     "IllustrationID": "cPK_90_011640_00_MERRIEP_AR"
   },
+  "PK_90_011640_01": {
+    "CollectionNumber": 25,
+    "ExpansionID": "PROMO-C",
+    "IllustrationID": "cPK_90_011640_01_MERRIEP_AR"
+  },
+  "PK_90_011650_00": {
+    "CollectionNumber": 26,
+    "ExpansionID": "PROMO-C",
+    "IllustrationID": "cPK_90_011650_00_MOKOKO_AR"
+  },
+  "PK_90_011660_00": {
+    "CollectionNumber": 27,
+    "ExpansionID": "PROMO-C",
+    "IllustrationID": "cPK_90_011660_00_DENRYU_AR"
+  },
   "PK_90_011700_00": {
     "CollectionNumber": 4,
     "ExpansionID": "PROMO-B",
@@ -18849,6 +19474,11 @@
     "ExpansionID": "PROMO-C",
     "IllustrationID": "cPK_90_022770_00_MEGAKAIRYUex_RR"
   },
+  "PK_90_022960_00": {
+    "CollectionNumber": 24,
+    "ExpansionID": "PROMO-C",
+    "IllustrationID": "cPK_90_022960_00_TOGEPY_AR"
+  },
   "PK_90_022970_00": {
     "CollectionNumber": 2,
     "ExpansionID": "PROMO-C",
@@ -18863,6 +19493,51 @@
     "CollectionNumber": 5,
     "ExpansionID": "PROMO-C",
     "IllustrationID": "cPK_90_022990_00_CALAMANERO_U"
+  },
+  "PK_90_023000_00": {
+    "CollectionNumber": 14,
+    "ExpansionID": "PROMO-C",
+    "IllustrationID": "cPK_90_023000_00_MORPHON_R"
+  },
+  "PK_90_023010_00": {
+    "CollectionNumber": 15,
+    "ExpansionID": "PROMO-C",
+    "IllustrationID": "cPK_90_023010_00_MADATSUBOMI_C"
+  },
+  "PK_90_023020_00": {
+    "CollectionNumber": 16,
+    "ExpansionID": "PROMO-C",
+    "IllustrationID": "cPK_90_023020_00_UTSUDON_C"
+  },
+  "PK_90_023030_00": {
+    "CollectionNumber": 17,
+    "ExpansionID": "PROMO-C",
+    "IllustrationID": "cPK_90_023030_00_MEGAUTSUBOTex_RR"
+  },
+  "PK_90_023040_00": {
+    "CollectionNumber": 18,
+    "ExpansionID": "PROMO-C",
+    "IllustrationID": "cPK_90_023040_00_HERACROS_C"
+  },
+  "PK_90_023050_00": {
+    "CollectionNumber": 19,
+    "ExpansionID": "PROMO-C",
+    "IllustrationID": "cPK_90_023050_00_ULGAMOTH_R"
+  },
+  "PK_90_023060_00": {
+    "CollectionNumber": 20,
+    "ExpansionID": "PROMO-C",
+    "IllustrationID": "cPK_90_023060_00_FOKKO_C"
+  },
+  "PK_90_023070_00": {
+    "CollectionNumber": 21,
+    "ExpansionID": "PROMO-C",
+    "IllustrationID": "cPK_90_023070_00_BUFFRON_C"
+  },
+  "PK_90_023080_00": {
+    "CollectionNumber": 22,
+    "ExpansionID": "PROMO-C",
+    "IllustrationID": "cPK_90_023080_00_GOURTON_C"
   },
   "TR_10_000080_00": {
     "CollectionNumber": 216,
@@ -20029,6 +20704,36 @@
     "ExpansionID": "C1",
     "IllustrationID": "cTR_10_001780_00_SABIRETASUTANDO_U"
   },
+  "TR_10_001810_00": {
+    "CollectionNumber": 83,
+    "ExpansionID": "C2",
+    "IllustrationID": "cTR_10_001810_00_GINIRONOHANE_U"
+  },
+  "TR_10_001820_00": {
+    "CollectionNumber": 84,
+    "ExpansionID": "C2",
+    "IllustrationID": "cTR_10_001820_00_JAIANTOBOMU_U"
+  },
+  "TR_10_001830_00": {
+    "CollectionNumber": 85,
+    "ExpansionID": "C2",
+    "IllustrationID": "cTR_10_001830_00_CANARI_U"
+  },
+  "TR_10_001840_00": {
+    "CollectionNumber": 86,
+    "ExpansionID": "C2",
+    "IllustrationID": "cTR_10_001840_00_GIMA_U"
+  },
+  "TR_10_001850_00": {
+    "CollectionNumber": 87,
+    "ExpansionID": "C2",
+    "IllustrationID": "cTR_10_001850_00_WAKATECHOUSAIN_U"
+  },
+  "TR_10_001860_00": {
+    "CollectionNumber": 88,
+    "ExpansionID": "C2",
+    "IllustrationID": "cTR_10_001860_00_SHIZUNDASHINDEN_U"
+  },
   "TR_20_000030_00": {
     "CollectionNumber": 111,
     "ExpansionID": "A2b",
@@ -20584,6 +21289,26 @@
     "ExpansionID": "C1",
     "IllustrationID": "cTR_20_001770_00_HOPETRAINER_SR"
   },
+  "TR_20_001810_00": {
+    "CollectionNumber": 99,
+    "ExpansionID": "C2",
+    "IllustrationID": "cTR_20_001810_00_GINIRONOHANE_AR"
+  },
+  "TR_20_001830_00": {
+    "CollectionNumber": 106,
+    "ExpansionID": "C2",
+    "IllustrationID": "cTR_20_001830_00_CANARI_SR"
+  },
+  "TR_20_001840_00": {
+    "CollectionNumber": 107,
+    "ExpansionID": "C2",
+    "IllustrationID": "cTR_20_001840_00_GIMA_SR"
+  },
+  "TR_20_001850_00": {
+    "CollectionNumber": 108,
+    "ExpansionID": "C2",
+    "IllustrationID": "cTR_20_001850_00_WAKATECHOUSAIN_SR"
+  },
   "TR_90_000010_00": {
     "CollectionNumber": 1,
     "ExpansionID": "PROMO-A",
@@ -20628,5 +21353,10 @@
     "CollectionNumber": 9,
     "ExpansionID": "PROMO-C",
     "IllustrationID": "cTR_90_001790_00_GENOMECONVERTERY_U"
+  },
+  "TR_90_001800_00": {
+    "CollectionNumber": 23,
+    "ExpansionID": "PROMO-C",
+    "IllustrationID": "cTR_90_001800_00_ADEKU_U"
   }
 }

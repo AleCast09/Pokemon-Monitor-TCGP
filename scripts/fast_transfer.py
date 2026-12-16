@@ -397,6 +397,49 @@ def usar_idioma_de_la_cuenta(at, sess):
     at.share_card = share_con_idioma
 
 
+def cargar_cartas(at):
+    """(Ale 2026-12-16, cy/Arcade: "AttributeError: 'str' object has no attribute 'get'") La base de cartas nueva de
+    Lean (cards.json que paso wr98) es un diccionario {card_id: {set, rarity, name, IllustrationID, CollectionNumber}};
+    la vieja era una lista [{set, number, rarity, name, image}]. load_card_database() del motor solo entiende la lista:
+    aca se aceptan las dos y se devuelve siempre la lista vieja (con "image" para extract_card_id)."""
+    cartas, vistos = [], set()
+    for rutas in (at.CARD_DB_PATHS, getattr(at, "CARD_EXTRA_DB_PATHS", [])):
+        ruta = next((r for r in rutas if os.path.isfile(r)), None)
+        if not ruta:
+            continue
+        try:
+            with open(ruta, "r", encoding="utf-8") as f:
+                crudo = json.load(f)
+        except Exception as e:
+            print(f"[CardDB] could not read {ruta}: {e}", flush=True)
+            continue
+        if isinstance(crudo, dict) and isinstance(crudo.get("cards"), list):
+            crudo = crudo["cards"]
+        if isinstance(crudo, dict):
+            filas = []
+            for cid, v in crudo.items():
+                if isinstance(v, (list, tuple)) and len(v) >= 3:
+                    v = {"set": v[0], "rarity": v[1], "name": v[2]}
+                if not isinstance(v, dict):
+                    continue
+                filas.append({"set": v.get("set") or v.get("ExpansionID") or "", "number": v.get("number") or v.get("CollectionNumber") or 0,
+                              "rarity": v.get("rarity") or "", "name": v.get("name") or cid, "image": f"c{cid}.webp"})
+            crudo = filas
+        for c in crudo if isinstance(crudo, list) else []:
+            if not isinstance(c, dict):
+                continue
+            clave = (c.get("set", ""), c.get("number", 0), c.get("rarity", ""), c.get("image", ""))
+            if clave not in vistos:
+                vistos.add(clave)
+                cartas.append(c)
+        print(f"[CardDB] {len(cartas)} cards so far from {ruta}", flush=True)
+    try:
+        at._get_rarities()
+    except Exception:
+        pass
+    return cartas
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--engine-dir", required=True)
@@ -456,7 +499,7 @@ def main():
         at.load_proxy_list(a.proxy_file)
 
     # Carta: nombre, rareza y costo de Shinedust desde la base del motor.
-    db = at.load_card_database()
+    db = cargar_cartas(at)
     for c in db:   # cartas reimpresas: en que expansiones esta cada carta (B1 y B4b para Mega Blaziken ex)
         cid = at.extract_card_id(c.get("image", ""))
         if cid and c.get("set") and c["set"] not in SETS_DE_CARTA.setdefault(cid, []):
