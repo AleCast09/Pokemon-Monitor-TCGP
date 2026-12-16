@@ -63,6 +63,7 @@ function iniciar(d) {
     if (!deps.fastTransfer.rutaMotor()) return;
     retomarPpm();
     instalarPanel(deps.fastTransfer.rutaMotor());
+    repararCatalogo(deps.fastTransfer.rutaMotor());
     agregarSobresExtra(deps.fastTransfer.rutaMotor());
     // (2026-11-23) Aparte: dentro de agregarSobresExtra no corria cuando no faltaba ningun sobre (salia antes).
     corregirProductos(deps.fastTransfer.rutaMotor());
@@ -765,6 +766,30 @@ function completarCartasMotor(motor) {
     } catch (e) { /* sin statics/cards.json en este motor */ }
 }
 
+// (2026-12-16, Arcade: "pack_catalog was broken") La version del 2026-12-16 08:00 movia lineas sueltas en los
+// catalogos con sobres de varias lineas y los rompia. Si pack_catalog.py no es Python valido y el respaldo
+// .bak-orden si lo es, se restaura el respaldo (despues se le vuelve a agregar lo que falte, bien). Se CARGA el archivo
+// (runpy): el roto era Python valido pero fallaba al cargarse (KeyError: 'pack_id'). Solo define listas, no hace nada.
+function pythonValido(python, ruta) {
+    try {
+        const r = require('child_process').spawnSync(python, ['-c', 'import runpy,sys; runpy.run_path(sys.argv[1])', ruta],
+            { windowsHide: true, timeout: 20000 });
+        return r.status === 0;
+    } catch (e) { return true; }   // sin Python para revisar: no se toca nada
+}
+function repararCatalogo(motor) {
+    try {
+        const ruta = path.join(motor, 'scripts', 'flow', 'pack_catalog.py');
+        const bak = `${ruta}.bak-orden`;
+        if (!fs.existsSync(ruta) || !fs.existsSync(bak)) return;
+        const python = deps.fastTransfer.pythonMotor();
+        if (pythonValido(python, ruta) || !pythonValido(python, bak)) return;
+        fs.copyFileSync(ruta, `${ruta}.roto`);
+        fs.copyFileSync(bak, ruta);
+        log('pack_catalog.py was broken - restored from .bak-orden (the broken one is saved as pack_catalog.py.roto)');
+    } catch (e) { /* nada */ }
+}
+
 function ordenarCatalogo(motor) {
     try {
         const ruta = path.join(motor, 'scripts', 'flow', 'pack_catalog.py');
@@ -772,10 +797,13 @@ function ordenarCatalogo(motor) {
         const nl = texto.includes('\r\n') ? '\r\n' : '\n';
         const lineas = texto.split(/\r?\n/);
         const fila = (id) => lineas.findIndex(l => l.includes(`"pack_id": "${id}"`));
+        // (2026-12-16, Arcade: "pack_catalog was broken") Solo sobres escritos en UNA linea ({ ... },). En los
+        // catalogos con sobres de varias lineas (los de wr98) mover la linea del pack_id rompia el archivo.
+        const enUnaLinea = (k) => k >= 0 && /^\s*\{.*"pack_id".*\},?\s*(#.*)?$/.test(lineas[k]);
         let cambios = 0;
         for (const [mover, detras] of ORDEN_CATALOGO) {
             const i = fila(mover), j = fila(detras);
-            if (i < 0 || j < 0 || i === j + 1) continue;
+            if (!enUnaLinea(i) || !enUnaLinea(j) || i === j + 1) continue;
             const [l] = lineas.splice(i, 1);
             lineas.splice(fila(detras) + 1, 0, l);
             cambios++;
@@ -790,7 +818,8 @@ function agregarSobresExtra(motor) {
     try {
         const ruta = path.join(motor, 'scripts', 'flow', 'pack_catalog.py');
         let texto = fs.readFileSync(ruta, 'utf8');
-        const faltan = SOBRES_EXTRA.filter(l => !texto.includes(`"${JSON.parse(l.replace(/,$/, '')).pack_id}"`));
+        // Dentro de la lista ("pack_id": "..."), no el DEFAULT_PAID_PACK_ID de arriba (2026-12-16).
+        const faltan = SOBRES_EXTRA.filter(l => !new RegExp(`"pack_id"\\s*:\\s*"${JSON.parse(l.replace(/,$/, '')).pack_id}"`).test(texto));
         if (!faltan.length) return;
         const ini = texto.indexOf('PAID_HOURGLASS_PACKS = [');
         const fin = ini < 0 ? -1 : texto.indexOf('\n]', ini);
