@@ -8007,7 +8007,7 @@ if (comunidad.hayComunidad()) {
         marcar: async (online, modo) => { await hostComunidad.marcarReroll(online, modo); hostComunidad.refrescarControl(); },
         // Anti doble reroll: aviso en el canal de hosts (lo ve staff), una vez por main aunque lo vean varios hosts.
         hostsFarm: (modo) => hostComunidad.hostsReroll(modo), primeraVez: hostComunidad.primeraVez,
-        marcarBaneada: hostComunidad.marcarBaneada, baneadas: hostComunidad.baneadas, webhookGp: hostComunidad.webhookGp,
+        marcarBaneada: hostComunidad.marcarBaneada, quitarBaneadas: hostComunidad.quitarBaneadas, baneadas: hostComunidad.baneadas, webhookGp: hostComunidad.webhookGp,
         bloqueados: hostComunidad.bloqueados,
         subirGodPacks: hostComunidad.subirGodPacks, godPacksComunidad: hostComunidad.godPacksComunidad,
         guardarDoradas: hostComunidad.guardarDoradas,

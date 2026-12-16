@@ -291,6 +291,11 @@ async function baneadasConFecha() {
     }
     return out;
 }
+// (Ale 2026-12-16, tana) Quitar de la lista campos marcados por error ("abierta en otro lado" no es ban).
+async function quitarBaneadas(campos) {
+    if (!configurado() || !campos.length) return 0;
+    return Number(await redis('HDEL', 'zenith:baneadas', ...campos)) || 0;
+}
 async function baneadas() {
     if (!configurado()) return new Set();
     const plano = await redis('HGETALL', 'zenith:baneadas').catch(() => []) || [];
@@ -461,5 +466,5 @@ async function farmTerminar(id) {
 
 module.exports = { iniciar, esActivo, nombre: () => YO, panelGuardado, guardarPanel, anotarPanel, panelesDeOtros, olvidarPanel,
     farmAnotar, farmTrabajos, farmHechas, farmDueno, farmTerminar,
-    tomarTurnoYa, cederTurnoA, controlGuardado, guardarControl, refrescarControl, marcarReroll, hostsReroll, parteReroll, anotarMiembros, primeraVez, marcarBaneada, baneadas, baneadasConFecha, guardarWebhookGp, webhookGp, ultimaRelease, estaAlDia,
+    tomarTurnoYa, cederTurnoA, controlGuardado, guardarControl, refrescarControl, marcarReroll, hostsReroll, parteReroll, anotarMiembros, primeraVez, marcarBaneada, quitarBaneadas, baneadas, baneadasConFecha, guardarWebhookGp, webhookGp, ultimaRelease, estaAlDia,
     subirGodPacks, godPacksComunidad, versionesGodPacks, guardarDoradas, doradasTodas, marcaAllGp, hostsConocidos, bloqueados, bloquear, desbloquear };

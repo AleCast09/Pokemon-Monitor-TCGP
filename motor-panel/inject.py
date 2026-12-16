@@ -760,6 +760,7 @@ def discover_accounts(
             f"(from {_qopts.skip_list_path})")
 
     eligible: list[dict] = []
+    _restore_in_use_quarantine(xml_dir, json_dir, skip_list)
     skipped_cooldown = 0
     skipped_missing_json = 0
     skipped_missing_creds = 0
@@ -1057,6 +1058,56 @@ def _load_skip_list(path: str) -> set:
     except OSError as exc:
         log(f"[!] could not read skip list {path}: {exc}")
         return set()
+
+
+def _restore_in_use_quarantine(xml_dir: str, json_dir: str, skip_list: set) -> None:
+    """IN_USE_NOT_BANNED_V1 (2026-12-16, tana): own accounts that went to QUARANTINE only because the game said
+    "open somewhere else" 3 times (not a ban) go back to the XML / JSON folders and leave the skip list."""
+    try:
+        xml_root = Path(xml_dir)
+        qdir = next((q.parent for q in (xml_root, *xml_root.parents) if q.name.lower() == "saved"), xml_root) / "QUARANTINE"
+        if not qdir.is_dir():
+            return
+        back: list[str] = []
+        for reason in qdir.glob("*.reason.txt"):
+            try:
+                text = reason.read_text("utf-8", errors="replace")
+            except OSError:
+                continue
+            if "open somewhere else" not in text:
+                continue
+            base = reason.name[: -len(".reason.txt")]
+            xml = qdir / f"{base}.xml"
+            if not xml.is_file() or (xml_root / xml.name).exists():
+                continue
+            dev = _parse_xml_creds(str(xml)).get("deviceAccount", "").strip()
+            for fp in list(qdir.iterdir()):
+                if fp.is_file() and fp.name.startswith(base) and fp != reason:
+                    dest = xml_root / fp.name
+                    if not dest.exists():
+                        shutil.move(str(fp), str(dest))
+            if dev:
+                jp = qdir / f"{dev}.json"
+                if jp.is_file() and json_dir and os.path.isdir(json_dir) and not (Path(json_dir) / jp.name).exists():
+                    shutil.move(str(jp), str(Path(json_dir) / jp.name))
+                back.append(dev.lower())
+            try:
+                reason.unlink()
+            except OSError:
+                pass
+        if not back:
+            return
+        sl = getattr(_qopts, "skip_list_path", "") or ""
+        if sl and os.path.isfile(sl):
+            gone = set(back)
+            with open(sl, "r", encoding="utf-8") as f:
+                keep = [l for l in f if l.split("#")[0].strip().lower() not in gone]
+            with open(sl, "w", encoding="utf-8") as f:
+                f.writelines(keep)
+        skip_list.difference_update(back)
+        log(f"[quarantine] {len(back)} account(s) were only 'open somewhere else' (not banned): moved back from {qdir}")
+    except Exception as exc:
+        log(f"[quarantine] restore of 'open somewhere else' accounts failed: {str(exc)[:150]}")
 
 
 def _append_to_skip_list(path: str, device_account: str, reason: str) -> bool:
@@ -3503,21 +3554,9 @@ def inject_one(
             if err_str.startswith("account_in_use"):
                 # Not a failure of this run (no auto-stop count, no red): the account is just busy elsewhere.
                 result["error"] = "account_in_use"
-                # 2026-11-07 (Arcade): a LOCKED account ("This account is currently locked") answers exactly
-                # like one that is open elsewhere, so it was retried forever. Still "in use" on 3 runs over
-                # 6+ hours = treated as likely banned (banned list for lent accounts, QUARANTINE for own ones).
-                if _in_use_strike(account.get("account_key", ""), tag):
-                    _note_banned(account, "account_in_use on 3 runs over 6+ hours (account locked?)", 0, tag)
-                    result["error"] = "login_failed (likely_banned)"
-                    if getattr(_qopts, "enabled", False):
-                        _quarantine_account(
-                            account, "likely_banned",
-                            "Classification: likely_banned\n"
-                            f"Timestamp: {time.strftime('%Y-%m-%d %H:%M:%S')}\n"
-                            "The game answered 'open somewhere else' (ABORTED) on 3 runs over 6+ hours: "
-                            "the account is most likely locked.\n",
-                            skip_list_path=_qopts.skip_list_path, tag=tag,
-                        )
+                # IN_USE_NOT_BANNED_V1 (2026-12-16, tana: 105 good accounts marked banned). The 3-strikes rule of
+                # 2026-11-07 (Arcade, locked accounts) also fired when the owner or another bot simply used the
+                # account at the same time. "Open somewhere else" is never a ban now: skip it this run only.
                 return result
             if classification == "likely_banned":
                 _note_banned(account, err_str, proxies_tried_n, tag)

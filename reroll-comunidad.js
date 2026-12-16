@@ -109,7 +109,9 @@ function iniciar(d) {
         // (2026-11-28, Arcade) NEAR96_NO_MAINS_V1: cuenta cerca de 96 sin Mains en linea espera 1 min y se salta.
         // (2026-12-12, Arcade) SPECIAL_WEEKLY_V1: el Special Pack solo mira lastSpecialPackPulled y el reinicio del sabado 01:00 UTC.
         // (2026-12-15, Ale) GOLD_FRAMES_V1: al entrar a cada cuenta anota sus cartas con borde dorado (reports/gold_frames.jsonl, 1 vez al dia).
-        'GOLD_FRAMES_V1');
+        // (2026-12-16, tana) IN_USE_NOT_BANNED_V1: "abierta en otro lado" ya no cuenta como ban; las cuentas propias que
+        // fueron a QUARANTINE solo por eso vuelven solas.
+        'IN_USE_NOT_BANNED_V1');
     // (2026-11-24) Batallas solo de una cuenta (lo lanza inject.py --solo-battles).
     instalarArchivoMotor(deps.fastTransfer.rutaMotor(), 'solo_battles_one.py', ['scripts', 'god_pack', 'solo_battles_one.py'],
         '', 'SOLO_BATTLES_V1', 'Solo battles button in the God Pack UI');
@@ -144,6 +146,7 @@ function iniciar(d) {
     setInterval(() => escribirVersion().catch(() => {}), 60 * 1000);
     escribirVersion().catch(() => {});
     copiarWebhookGp().catch(() => {});
+    setTimeout(() => limpiarBaneadasEnUso().catch(e => log('banned list cleanup failed:', e?.message || e)), 30 * 1000);
     setInterval(() => escribirEstadoPanel().catch(() => {}), 30 * 1000);
     setInterval(() => escribirTopePpm().catch(() => {}), 30 * 1000);
     escribirTopePpm().catch(() => {});
@@ -1232,6 +1235,7 @@ async function revisarBaneadas(motor, desde, duenoId, nombres) {
         let ev;
         try { ev = JSON.parse(linea); } catch (e) { continue; }
         if (Number(ev.ts) < desde) continue;
+        if (String(ev.error || '').startsWith('account_in_use')) continue;   // abierta en otro lado: no es ban (tana)
         const nombre = enTanda.get(String(ev.xml || '').toLowerCase());
         if (!nombre || vistas.has(nombre)) continue;
         vistas.add(nombre);
@@ -1239,6 +1243,30 @@ async function revisarBaneadas(motor, desde, duenoId, nombres) {
         log(`likely banned: ${nombre} (lent by ${duenoId})`);
         // (Ale 2026-11-13) Ya no un aviso por cuenta: van todas juntas en el resumen del dia (bot.js, zenith:baneadas).
     }
+}
+
+// (Ale 2026-12-16, tana: 105 cuentas "Banned" que andaban bien) Hasta hoy el motor anotaba como baneada una cuenta
+// que 3 veces en 6 h salia "abierta en otro lado" (ABORTED): pasa cuando el dueño u otro bot la usa a la vez. Ya no
+// (inject IN_USE_NOT_BANNED_V1). Al arrancar, cada host saca de zenith:baneadas las que marco solo por eso.
+async function limpiarBaneadasEnUso() {
+    const motor = deps?.fastTransfer.rutaMotor();
+    if (!motor || !deps.quitarBaneadas || !deps.baneadas) return;
+    let lineas = [];
+    try { lineas = fs.readFileSync(path.join(motor, 'reports', 'banned_accounts.jsonl'), 'utf8').split('\n'); } catch (e) { return; }
+    const enUso = new Set(), reales = new Set();
+    for (const linea of lineas) {
+        let ev;
+        try { ev = JSON.parse(linea); } catch (e) { continue; }
+        const xml = String(ev.xml || '').toLowerCase();
+        if (!xml) continue;
+        (String(ev.error || '').startsWith('account_in_use') ? enUso : reales).add(xml);
+    }
+    for (const x of reales) enUso.delete(x);
+    if (!enUso.size) return;
+    const campos = [...await deps.baneadas()].filter(c => enUso.has(path.basename(String(c).split('|').slice(1).join('|')).toLowerCase()));
+    if (!campos.length) return;
+    const n = await deps.quitarBaneadas(campos);
+    log(`banned list: removed ${n} lent account(s) that were only "open somewhere else" (not banned)`);
 }
 
 // Webhook de God Packs de la comunidad (Upstash zenith:gp_webhook, lo carga el staff en 🔒-hosts) -> archivo del
