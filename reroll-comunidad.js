@@ -111,7 +111,8 @@ function iniciar(d) {
         // (2026-12-15, Ale) GOLD_FRAMES_V1: al entrar a cada cuenta anota sus cartas con borde dorado (reports/gold_frames.jsonl, 1 vez al dia).
         // (2026-12-16, tana) IN_USE_NOT_BANNED_V1: "abierta en otro lado" ya no cuenta como ban; las cuentas propias que
         // fueron a QUARANTINE solo por eso vuelven solas.
-        'IN_USE_NOT_BANNED_V1');
+        // (2026-12-16, Ale) NO_GOLD_FARM_V1: el farm ya no lee los bordes dorados (se miran solo al enviar).
+        'NO_GOLD_FARM_V1');
     // (2026-11-24) Batallas solo de una cuenta (lo lanza inject.py --solo-battles).
     instalarArchivoMotor(deps.fastTransfer.rutaMotor(), 'solo_battles_one.py', ['scripts', 'god_pack', 'solo_battles_one.py'],
         '', 'SOLO_BATTLES_V1', 'Solo battles button in the God Pack UI');

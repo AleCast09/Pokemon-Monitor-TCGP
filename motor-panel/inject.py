@@ -3580,7 +3580,8 @@ def inject_one(
     # DAILY_LOGIN_V1 (Arcade 2026-11-24): the daily login (30-day gifts, login events) never counted here.
     if not dry_run:
         _daily_login(sess, tag)
-        _note_gold_frames(account, sess, tag)
+        # NO_GOLD_FARM_V1 (Ale 2026-12-16): the farm no longer reads gold borders (it cost time on every account);
+        # they are checked only when sending ("Send it gold" in Gold trade).
     if solo_battles:
         if not dry_run:
             result["battles"] = _solo_battles(account, sess, tag)

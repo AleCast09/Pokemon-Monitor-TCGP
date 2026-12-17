@@ -11360,13 +11360,8 @@ async function construirEmbedGruposSerie(gruposDisponibles, mapaCategorias, tota
             .setLabel(`Group ${otraLetra} ➡️`)
             .setStyle(ButtonStyle.Secondary)] : [])
     ));
-    // ✨ Gold Cards (Ale 2026-12-15): todas las cartas con BORDE DORADO de sus cuentas, de cualquier expansion, y un
-    // escaneo para encontrarlas (fast-transfer.js: fast_goldlist / fast_goldscan).
-    if (prefijo === 'goldcards') {
-        componentes.push(new ActionRowBuilder().addComponents(
-            new ButtonBuilder().setCustomId('fast_goldlist').setLabel('✨ Gold border cards').setStyle(ButtonStyle.Success),
-            new ButtonBuilder().setCustomId('fast_goldscan').setLabel('🔍 Scan for gold cards').setStyle(ButtonStyle.Secondary)));
-    }
+    // (Ale 2026-12-16) Se quitaron los botones "Gold border cards" y "Scan for gold cards": con miles de cuentas
+    // escanear tarda horas. El borde dorado se busca solo al enviar ("✨ Send it gold" dentro del Gold trade).
 
     const payload = { embeds: [embed], components: componentes };
     if (archivos.length) payload.files = archivos;
